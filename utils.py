@@ -3,10 +3,10 @@
 """
 
 import os
-import re
 import time
 import html
 import urllib.parse
+import xml.etree.ElementTree as ET
 from typing import Tuple, List
 from dataclasses import dataclass
 
@@ -54,24 +54,67 @@ def generate_multiplied_separator_line(separator: str, length: int) -> str:
     return separator * length
 
 
+def get_local_tag_name(tag) -> str:
+    """Возвращает локальное имя XML-тега без namespace: {uri}location -> location."""
+    if not isinstance(tag, str):
+        return ''
+    return tag.rsplit('}', 1)[-1]
+
+
+def _register_tree_namespaces(root: ET.Element) -> None:
+    """Регистрирует стандартные namespace XSPF/VLC, чтобы не терять префиксы при записи."""
+    uris = set()
+    for elem in root.iter():
+        if isinstance(elem.tag, str) and elem.tag.startswith('{'):
+            uris.add(elem.tag[1:].split('}', 1)[0])
+        for attr_name in elem.attrib:
+            if attr_name.startswith('{'):
+                uris.add(attr_name[1:].split('}', 1)[0])
+
+    for uri in uris:
+        if uri in ('http://xspf.org/ns/0/', 'https://xspf.org/ns/0/'):
+            ET.register_namespace('', uri)
+        elif 'videolan.org' in uri:
+            ET.register_namespace('vlc', uri)
+
+
+def parse_xspf_tree(playlist_path: str) -> ET.ElementTree:
+    """Читает XSPF-файл в XML-дерево, поддерживая namespace, CDATA и сущности."""
+    tree = ET.parse(playlist_path)
+    _register_tree_namespaces(tree.getroot())
+    return tree
+
+
+def save_xspf_tree(tree: ET.ElementTree, output_path: str) -> None:
+    """Сохраняет XML-дерево XSPF в UTF-8 с XML-декларацией."""
+    body = ET.tostring(tree.getroot(), encoding='unicode')
+    with open(output_path, 'w', encoding='utf-8') as output_file:
+        output_file.write('<?xml version="1.0" encoding="UTF-8"?>\n')
+        output_file.write(body)
+        if not body.endswith('\n'):
+            output_file.write('\n')
+
+
+def get_location_elements(root: ET.Element) -> List[ET.Element]:
+    """Возвращает все элементы <location> (в любом namespace) в порядке документа."""
+    return [
+        elem for elem in root.iter()
+        if get_local_tag_name(elem.tag) == 'location'
+    ]
+
+
 def read_playlist(playlist_path: str) -> List[PlaylistPath]:
     """
     Прочитать XSPF плейлист и извлечь пути к файлам.
-    Поддерживает как простые XSPF, так и с пространствами имен.
+    Поддерживает namespace, CDATA и XML-сущности (через ElementTree).
     """
     paths = []
 
     try:
-        with open(playlist_path, 'r', encoding='utf-8') as file:
-            content = file.read()
+        tree = parse_xspf_tree(playlist_path)
 
-        # Используем регулярные выражения для поиска location тегов
-        # Игнорируем пространства имен
-        pattern = r'<location[^>]*>(.*?)</location>'
-        matches = re.findall(pattern, content, re.IGNORECASE | re.DOTALL)
-
-        for match in matches:
-            path = match.strip()
+        for location_elem in get_location_elements(tree.getroot()):
+            path = (location_elem.text or '').strip()
             # Удаляем "file:///" если присутствует
             if path.startswith('file:///'):
                 path = path[8:]  # Удаляем "file:///"

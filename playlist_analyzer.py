@@ -21,8 +21,11 @@ from utils import (
     find_file_in_directory,
     get_file_path_and_filename_wo_ext,
     get_filename,
+    get_location_elements,
     get_unique_path,
+    parse_xspf_tree,
     read_playlist,
+    save_xspf_tree,
     write_xspf_footer,
     write_xspf_header,
     write_xspf_track,
@@ -288,14 +291,11 @@ def replace_path_simple(playlist_path: str, new_path: str) -> None:
         print(f"Новый путь: {new_path}")
         print(f"Выходной файл: {display_output_path}")
 
-        # Читаем исходный файл
-        with open(playlist_path, 'r', encoding='utf-8') as input_file:
-            content = input_file.read()
-
-        # Подсчет треков
-        track_pattern = r'<track>'
-        tracks = re.findall(track_pattern, content, re.IGNORECASE)
-        total_tracks = len(tracks)
+        # Читаем XML-дерево: метаданные треков и остальные теги не теряются
+        tree = parse_xspf_tree(playlist_path)
+        root = tree.getroot()
+        locations = get_location_elements(root)
+        total_tracks = len(locations)
 
         if total_tracks == 0:
             print("[!] В плейлисте не найдено треков")
@@ -308,55 +308,39 @@ def replace_path_simple(playlist_path: str, new_path: str) -> None:
         # URL-кодируем путь один раз
         encoded_base_path = urllib.parse.quote(normalized_new_path, safe='/:')
 
-        def replace_location(item_match):
-            full_path_raw = item_match.group(1)
+        print("\nЗамена путей...")
+
+        old_location_texts = []
+        for i, location_elem in enumerate(locations):
+            old_path_raw = location_elem.text or ''
+            old_location_texts.append(old_path_raw)
 
             # Имя файла: декодируем из URL/HTML и заново кодируем для URL
-            filename_decoded = os.path.basename(clean_file_path(full_path_raw))
+            filename_decoded = os.path.basename(clean_file_path(old_path_raw))
             filename_encoded = urllib.parse.quote(filename_decoded, safe='')
 
             # Собираем полный URL для нового <location>
             full_url = f"{encoded_base_path}/{filename_encoded}"
-            return f'<location>file:///{full_url}</location>'
-
-        pattern = r'<location[^>]*>(.*?)</location>'
-
-        # Находим все совпадения для подсчета прогресса
-        matches = list(re.finditer(pattern, content, re.IGNORECASE | re.DOTALL))
-
-        print("\nЗамена путей...")
-
-        # Обрабатываем с прогрессом
-        result_parts = []
-        last_pos = 0
-
-        for i, match in enumerate(matches):
-            result_parts.append(content[last_pos:match.start()])
-            result_parts.append(replace_location(match))
-            last_pos = match.end()
+            location_elem.text = f"file:///{full_url}"
 
             # Обновляем прогресс каждые 5 треков
-            if i % sc.ANALYSIS_PROGRESS_UPDATE_INTERVAL == 0 or i == len(matches) - 1:
-                print_progress_bar(i + 1, len(matches),
+            if i % sc.ANALYSIS_PROGRESS_UPDATE_INTERVAL == 0 or i == len(locations) - 1:
+                print_progress_bar(i + 1, len(locations),
                                    prefix='Обработка:',
-                                   suffix=f'{i + 1}/{len(matches)}')
-
-        result_parts.append(content[last_pos:])
-        new_content = ''.join(result_parts)
+                                   suffix=f'{i + 1}/{len(locations)}')
 
         # Сохраняем новый файл
-        with open(output_path, 'w', encoding='utf-8') as output_file:
-            output_file.write(new_content)
+        save_xspf_tree(tree, output_path)
 
-        stats.total_files = len(matches)
-        stats.working_links = len(matches)
+        stats.total_files = len(locations)
+        stats.working_links = len(locations)
 
         # Проверяем, что файл создан
         if os.path.exists(output_path):
             file_size = os.path.getsize(output_path)
 
-            def print_replacement_examples(matches_list, base_path_decoded, base_path_encoded):
-                if not matches_list:
+            def print_replacement_examples(old_paths_list, base_path_decoded, base_path_encoded):
+                if not old_paths_list:
                     print(f"\n[!] Нет треков для отображения примеров.")
                     return
 
@@ -365,10 +349,10 @@ def replace_path_simple(playlist_path: str, new_path: str) -> None:
                 print(f"{'=' * sc.STATS_SEPARATOR_WIDTH}")
 
                 # Находим несколько примеров
-                sample_matches = matches_list[:min(sc.MAX_REPLACEMENT_EXAMPLES, len(matches_list))]
+                sample_matches = old_paths_list[:min(sc.MAX_REPLACEMENT_EXAMPLES, len(old_paths_list))]
 
-                for ex_i, ex_match in enumerate(sample_matches, 1):
-                    old_path_raw = ex_match.group(1)  # Сырой путь из плейлиста
+                for ex_i, old_path_raw in enumerate(sample_matches, 1):
+                    # Сырой путь из плейлиста уже извлечён из XML
 
                     # Удаляем file:/// если есть
                     if old_path_raw.startswith('file:///'):
@@ -403,13 +387,13 @@ def replace_path_simple(playlist_path: str, new_path: str) -> None:
             print(f"{'=' * sc.RESULT_SEPARATOR_WIDTH}")
 
             print(f"\n[✓] ЗАМЕНА ВЫПОЛНЕНА УСПЕШНО")
-            print(f"\nОбработано треков: {len(matches)}")
+            print(f"\nОбработано треков: {len(locations)}")
             print(f"Новый плейлист: {display_output_path}")
             print(f"Размер файла: {file_size:,} байт")
 
             # Примеры замененных путей (первые 3)
             print_replacement_examples(
-                matches,
+                old_location_texts,
                 normalized_new_path,  # base_path_decoded
                 encoded_base_path  # base_path_encoded
             )
@@ -454,13 +438,10 @@ def replace_path_smart(playlist_path: str, directory_path: str, not_found_path: 
         playlists_edited_dir = get_playlists_edited_dir()
         output_path = get_unique_path(os.path.join(playlists_edited_dir, output_filename))
 
-        with open(playlist_path, 'r', encoding='utf-8') as file:
-            content = file.read()
-
-        # Подсчет треков
-        track_pattern = r'<track>'
-        tracks = re.findall(track_pattern, content, re.IGNORECASE)
-        stats.total_files = len(tracks)
+        tree = parse_xspf_tree(playlist_path)
+        root = tree.getroot()
+        locations = get_location_elements(root)
+        stats.total_files = len(locations)
 
         found_files = defaultdict(list)
         not_found_files = []
@@ -470,10 +451,8 @@ def replace_path_smart(playlist_path: str, directory_path: str, not_found_path: 
         print(f"\nИспользуется папка для поиска: {directory_path}")
         print(f"Всего треков для обработки: {stats.total_files}")
 
-        def replace_location_smart(location_match):
-            nonlocal duplicates_count, found_files, not_found_files, replaced_count
-            location_tag = location_match.group(0)
-            file_path = location_match.group(1)
+        for i, location_elem in enumerate(locations):
+            file_path = location_elem.text or ''
 
             # Имя файла: работаем и с '/', и с '\', декодируем URL/HTML-сущности
             inner_file_name = os.path.basename(clean_file_path(file_path))
@@ -488,40 +467,20 @@ def replace_path_smart(playlist_path: str, directory_path: str, not_found_path: 
                 new_path = urllib.parse.quote(new_path, safe='/:')
                 stats.found_files += 1
                 replaced_count += 1
-                return f'<location>file:///{new_path}</location>'
+                location_elem.text = f'file:///{new_path}'
             else:
                 not_found_files.append(f"{directory_path}/{inner_file_name}")
                 stats.not_found_files += 1
-                return location_tag
 
-        pattern = r'<location[^>]*>(.*?)</location>'
-
-        # Обрабатываем по одному для отображения прогресса
-        matches = list(re.finditer(pattern, content, re.IGNORECASE | re.DOTALL))
-
-        result_parts = []
-        last_pos = 0
-
-        # Показываем прогресс только один раз
-        if len(matches) > 0:
-            for i, match in enumerate(matches):
-                result_parts.append(content[last_pos:match.start()])
-                result_parts.append(replace_location_smart(match))
-                last_pos = match.end()
-
-                if i % sc.SMART_REPLACE_PROGRESS_UPDATE_INTERVAL == 0 or i == len(matches) - 1:
-                    print_progress_bar(i + 1, len(matches),
-                                       prefix='Поиск файлов:',
-                                       suffix=f'{i + 1}/{len(matches)}')
-
-        result_parts.append(content[last_pos:])
-        new_content = ''.join(result_parts)
+            if i % sc.SMART_REPLACE_PROGRESS_UPDATE_INTERVAL == 0 or i == len(locations) - 1:
+                print_progress_bar(i + 1, len(locations),
+                                   prefix='Поиск файлов:',
+                                   suffix=f'{i + 1}/{len(locations)}')
 
         # Новый плейлист сохраняем только если хотя бы один путь реально заменён
         if replaced_count > 0:
             _ensure_parent_dir(output_path)
-            with open(output_path, 'w', encoding='utf-8') as output_file:
-                output_file.write(new_content)
+            save_xspf_tree(tree, output_path)
 
         # Отчет о ненайденных файлах (не перезаписывая существующий)
         not_found_path = get_unique_path(not_found_path)

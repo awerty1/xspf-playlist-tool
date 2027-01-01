@@ -1,6 +1,8 @@
 import json
 import os
 import re
+import urllib.parse
+import xml.etree.ElementTree as ET
 import pytest
 from pathlib import Path
 
@@ -746,3 +748,151 @@ def test_replace_path_simple_encodes_special_characters(tmp_path, mock_config_pa
         "file:///D:/New%20Music/another%20exists.mp3",
         "file:///D:/New%20Music/it%27s.flac",
     ]
+
+
+# ---- T2.1: ElementTree, namespace, CDATA, сущности и метаданные ----
+
+XSPF_NS = "http://xspf.org/ns/0/"
+VLC_NS = "https://www.videolan.org/vlc/playlist/ns/0/"
+
+
+def test_read_playlist_supports_namespaces_cdata_entities_and_attributes(tmp_path):
+    """read_playlist читает namespace, CDATA и сущности, декодируя их корректно."""
+    playlist = tmp_path / "complex.xspf"
+    playlist.write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<playlist xmlns="{XSPF_NS}" xmlns:vlc="{VLC_NS}" version="1">\n'
+        '  <trackList>\n'
+        '    <track>\n'
+        '      <location id="loc-1">file:///C:/music/tom &amp; jerry&#39;s.mp3</location>\n'
+        '      <title>Tom &amp; Jerry</title>\n'
+        '      <duration>12345</duration>\n'
+        '      <extension application="https://www.videolan.org/vlc/playlist/0">'
+        '<vlc:id>7</vlc:id></extension>\n'
+        '    </track>\n'
+        '    <track>\n'
+        '      <location><![CDATA[file:///C:/music/cd%20track.mp3]]></location>\n'
+        '    </track>\n'
+        '  </trackList>\n'
+        '</playlist>\n',
+        encoding='utf-8',
+    )
+
+    from utils import clean_file_path, read_playlist
+
+    paths = read_playlist(str(playlist))
+    assert [p.path_to_file for p in paths] == [
+        "C:/music/tom & jerry's.mp3",
+        "C:/music/cd%20track.mp3",
+    ]
+    assert clean_file_path(paths[0].path_to_file) == "C:/music/tom & jerry's.mp3"
+    assert clean_file_path(paths[1].path_to_file) == "C:/music/cd track.mp3"
+
+
+def test_replace_path_simple_preserves_metadata_attributes_and_entities(
+        tmp_path, mock_config_paths, capsys, monkeypatch):
+    """Простая замена меняет только текст location, сохраняя XML-структуру и метаданные."""
+    playlist = tmp_path / "meta.xspf"
+    playlist.write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<playlist xmlns="{XSPF_NS}" xmlns:vlc="{VLC_NS}" version="1">\n'
+        '  <title>Мой плейлист &amp; Co</title>\n'
+        '  <trackList>\n'
+        '    <track>\n'
+        '      <location id="loc-1">file:///C:/music/tom &amp; jerry&#39;s.mp3</location>\n'
+        '      <title>Tom &amp; Jerry</title>\n'
+        '      <duration>12345</duration>\n'
+        '      <extension application="https://www.videolan.org/vlc/playlist/0">\n'
+        '        <vlc:id>7</vlc:id>\n'
+        '      </extension>\n'
+        '    </track>\n'
+        '    <track>\n'
+        '      <location><![CDATA[file:///C:/music/cd%20track.mp3]]></location>\n'
+        '      <title><![CDATA[CD <Track>]]></title>\n'
+        '    </track>\n'
+        '  </trackList>\n'
+        '</playlist>\n',
+        encoding='utf-8',
+    )
+    monkeypatch.setattr('os.path.exists', lambda p: True)
+
+    replace_path_simple(str(playlist), "D:/New Music")
+
+    output = next(mock_config_paths['playlists_edited_dir'].glob("*_siedited.xspf"))
+    raw = output.read_text(encoding='utf-8')
+    assert 'vlc:id' in raw  # префикс namespace сохранён
+
+    root = ET.parse(output).getroot()
+    assert root.tag == f"{{{XSPF_NS}}}playlist"
+    assert root.find(f"{{{XSPF_NS}}}title").text == "Мой плейлист & Co"
+
+    tracks = root.find(f"{{{XSPF_NS}}}trackList").findall(f"{{{XSPF_NS}}}track")
+    assert len(tracks) == 2
+
+    loc1 = tracks[0].find(f"{{{XSPF_NS}}}location")
+    assert loc1.attrib == {"id": "loc-1"}
+    assert loc1.text == "file:///D:/New%20Music/tom%20%26%20jerry%27s.mp3"
+    assert tracks[0].find(f"{{{XSPF_NS}}}title").text == "Tom & Jerry"
+    assert tracks[0].find(f"{{{XSPF_NS}}}duration").text == "12345"
+    assert tracks[0].find(f"{{{XSPF_NS}}}extension").find(f"{{{VLC_NS}}}id").text == "7"
+
+    loc2 = tracks[1].find(f"{{{XSPF_NS}}}location")
+    assert loc2.text == "file:///D:/New%20Music/cd%20track.mp3"
+    assert tracks[1].find(f"{{{XSPF_NS}}}title").text == "CD <Track>"
+
+
+def test_replace_path_smart_preserves_metadata_and_handles_entities(
+        tmp_path, mock_config_paths, capsys, monkeypatch):
+    """Умная замена сохраняет метаданные и корректно пишет путь с & и апострофом."""
+    playlist = tmp_path / "meta_smart.xspf"
+    playlist.write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<playlist xmlns="{XSPF_NS}" xmlns:vlc="{VLC_NS}" version="1">\n'
+        '  <trackList>\n'
+        '    <track>\n'
+        '      <location id="loc-1">file:///C:/old/tom &amp; jerry&#39;s.mp3</location>\n'
+        '      <title>Tom &amp; Jerry</title>\n'
+        '      <duration>999</duration>\n'
+        '      <extension application="https://www.videolan.org/vlc/playlist/0">'
+        '<vlc:id>3</vlc:id></extension>\n'
+        '    </track>\n'
+        '    <track>\n'
+        '      <location><![CDATA[file:///C:/old/keep & stay.mp3]]></location>\n'
+        '      <title>Keep</title>\n'
+        '    </track>\n'
+        '  </trackList>\n'
+        '</playlist>\n',
+        encoding='utf-8',
+    )
+
+    search_root = tmp_path / "music_lib"
+    search_root.mkdir()
+    found_file = search_root / "found & song's.mp3"
+    found_file.write_text("data", encoding="utf-8")
+    found_path = str(found_file).replace("\\", "/")
+
+    def fake_find(name, directory):
+        if name == "tom & jerry's.mp3":
+            return [found_path]
+        return []
+
+    monkeypatch.setattr('playlist_analyzer.find_file_in_directory', fake_find)
+
+    replace_path_smart(str(playlist), str(search_root), str(mock_config_paths['not_found']))
+
+    output = next(mock_config_paths['playlists_edited_dir'].glob("*_smedited.xspf"))
+    root = ET.parse(output).getroot()
+    tracks = root.find(f"{{{XSPF_NS}}}trackList").findall(f"{{{XSPF_NS}}}track")
+
+    loc1 = tracks[0].find(f"{{{XSPF_NS}}}location")
+    assert loc1.attrib == {"id": "loc-1"}
+    expected = "file:///" + urllib.parse.quote(found_path, safe="/:")
+    assert loc1.text == expected
+    assert tracks[0].find(f"{{{XSPF_NS}}}title").text == "Tom & Jerry"
+    assert tracks[0].find(f"{{{XSPF_NS}}}duration").text == "999"
+    assert tracks[0].find(f"{{{XSPF_NS}}}extension").find(f"{{{VLC_NS}}}id").text == "3"
+
+    # Ненайденный трек не изменён (CDATA-текст стал обычным текстом, но значение то же)
+    loc2 = tracks[1].find(f"{{{XSPF_NS}}}location")
+    assert loc2.text == "file:///C:/old/keep & stay.mp3"
+    assert tracks[1].find(f"{{{XSPF_NS}}}title").text == "Keep"

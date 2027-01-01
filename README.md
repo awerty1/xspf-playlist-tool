@@ -28,6 +28,8 @@ Information about duplicate files is written to the file `file_not_found.txt`.
 Existing reports and playlists are never overwritten: if the target file already exists, a `_1`, `_2`, ... suffix is 
 added (for example, `xspf_diff.txt` -> `xspf_diff_1.txt`).
 
+Playlist editing is XML-aware: namespaces, track metadata (`title`, `duration`, `extension`), attributes, entities (`&amp;`, `&#39;`) and CDATA are handled and preserved.
+
 
 # Project structure
 ```chatinput
@@ -95,6 +97,8 @@ xspf_playlist_tool/
 5.  Для **"создания нового плейлиста из различий"** создаётся новый XSPF-файл (например, `diff_playlist.xspf`) на основе данных из `xspf_diff.txt`.
 
 Существующие отчёты и плейлисты не перезаписываются: если файл с таким именем уже есть, к имени добавляется суффикс `_1`, `_2`, ... (например, `xspf_diff.txt` → `xspf_diff_1.txt`).
+
+Правка плейлистов работает через XML-дерево: namespace, метаданные треков (`title`, `duration`, `extension`), атрибуты, сущности (`&amp;`, `&#39;`) и CDATA сохраняются.
 
 ## Структура проекта
 ```chatinput
