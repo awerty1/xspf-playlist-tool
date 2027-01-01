@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from utils import get_unique_path
+from utils import get_unique_path, is_absolute_file_path
 
 
 def test_get_unique_path_returns_same_when_free(tmp_path):
@@ -27,3 +27,14 @@ def test_get_unique_path_treats_directory_as_occupied(tmp_path):
     target = tmp_path / "report.txt"
     target.mkdir()
     assert get_unique_path(str(target)) == str(tmp_path / "report_1.txt")
+
+
+def test_is_absolute_file_path_cross_platform():
+    """Абсолютные пути Windows/UNC/POSIX распознаются на любой ОС."""
+    assert is_absolute_file_path("C:/music/a.mp3")
+    assert is_absolute_file_path("C:\\music\\a.mp3")
+    assert is_absolute_file_path("/home/user/a.mp3")
+    assert is_absolute_file_path("//server/share/a.mp3")
+    assert not is_absolute_file_path("music/a.mp3")
+    assert not is_absolute_file_path("../music/a.mp3")
+    assert not is_absolute_file_path("")

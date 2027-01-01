@@ -36,9 +36,9 @@
   `print` в `main.py` заменён на `ui.print_simple`. Тесты: `tests/test_config_manager.py`.
 - [x] **T1.5 Simple replace: кодирование имён** — имена файлов декодируются и заново
   URL-кодируются (`%20`, `%27`), умная замена разбирает путь через `clean_file_path`.
-- [x] **T1.6 Тесты** — 43 теста: merge, diff, JSON-манифест, конфиг, кодирование путей,
+- [x] **T1.6 Тесты** — 47 тестов: merge, diff, JSON-манифест, конфиг, кодирование путей,
   уникальные имена отчётов, пропуск создания плейлиста при пустой умной замене,
-  XML/namespace/CDATA/сущности, CLI-аргументы (один и два плейлиста).
+  XML/namespace/CDATA/сущности, CLI-аргументы (один и два плейлиста), относительные `<location>`.
 - [x] **T1.8 Кодировка консоли в exe** — `main.py` принудительно включает UTF-8 для
   stdout/stderr (`reconfigure`), чтобы символы `✓`/эмодзи не роняли программу при
   перенаправленном выводе в Windows. Проверено на собранном exe.
@@ -66,7 +66,13 @@
   программа использует значения по умолчанию в памяти без вопросов.
   `ConfigManager.init_default_config_in_memory()`. Тесты: `tests/test_main_cli.py`,
   `test_init_default_config_in_memory_does_not_create_file`.
-- [ ] **T2.3 Относительные `<location>`** — разрешать относительно папки плейлиста.
+- [x] **T2.3 Относительные `<location>`** — относительные пути разрешаются
+  относительно папки плейлиста (`resolve_playlist_location`); абсолютные Windows/POSIX/UNC
+  не меняются. Работает в анализе, diff, merge и т.д. Тесты:
+  `test_read_playlist_resolves_relative_locations`,
+  `test_analyze_playlist_handles_relative_locations`,
+  `test_checkin_xspf_diff_resolves_relative_locations`,
+  `test_is_absolute_file_path_cross_platform`.
 - [ ] **T2.4 examples/** — демо-плейлист и папка с «музыкой», пошаговый сценарий до/после.
 - [ ] **T2.5 README** — `README.md` (EN, основной) + `README.ru.md` (RU), скриншот/asciinema-гифка,
   бейджи CI и лицензии, «3 команды для запуска», ссылка на Releases, пометка про stdlib.

@@ -756,6 +756,87 @@ XSPF_NS = "http://xspf.org/ns/0/"
 VLC_NS = "https://www.videolan.org/vlc/playlist/ns/0/"
 
 
+# ---- T2.3: относительные <location> ----
+
+def test_read_playlist_resolves_relative_locations(tmp_path):
+    """Относительные location разрешаются от папки плейлиста, абсолютные не меняются."""
+    lists_dir = tmp_path / "lists"
+    lists_dir.mkdir()
+    playlist = lists_dir / "set.xspf"
+    playlist.write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<playlist xmlns="{XSPF_NS}"><trackList>\n'
+        '  <track><location>tracks/song.mp3</location></track>\n'
+        '  <track><location>../shared/other%20song.mp3</location></track>\n'
+        '  <track><location>file:///C:/music/abs.mp3</location></track>\n'
+        '  <track><location>/abs/posix.mp3</location></track>\n'
+        '</trackList></playlist>\n',
+        encoding='utf-8',
+    )
+
+    from utils import clean_file_path, read_playlist
+
+    paths = read_playlist(str(playlist))
+    expected_rel1 = os.path.normpath(str(lists_dir / "tracks" / "song.mp3")).replace("\\", "/")
+    expected_rel2 = os.path.normpath(str(lists_dir / "../shared/other%20song.mp3")).replace("\\", "/")
+    assert [p.path_to_file for p in paths] == [
+        expected_rel1,
+        expected_rel2,
+        "C:/music/abs.mp3",
+        "/abs/posix.mp3",
+    ]
+    expected_clean2 = os.path.normpath(
+        str(lists_dir / "../shared/other song.mp3")
+    ).replace("\\", "/")
+    assert clean_file_path(paths[1].path_to_file) == expected_clean2
+
+
+def test_analyze_playlist_handles_relative_locations(tmp_path, mock_config_paths, capsys):
+    """Анализ находит существующий файл по относительному <location>."""
+    lists_dir = tmp_path / "lists"
+    tracks_dir = lists_dir / "tracks"
+    tracks_dir.mkdir(parents=True)
+    (tracks_dir / "exists.mp3").write_text("data", encoding="utf-8")
+    playlist = lists_dir / "set.xspf"
+    playlist.write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<playlist xmlns="{XSPF_NS}"><trackList>\n'
+        '  <track><location>tracks/exists.mp3</location></track>\n'
+        '  <track><location>tracks/missing.flac</location></track>\n'
+        '</trackList></playlist>\n',
+        encoding='utf-8',
+    )
+
+    analyze_playlist(str(playlist))
+
+    report_path = mock_config_paths['saved_file']
+    content = report_path.read_text(encoding='utf-8')
+    assert "Рабочих ссылок: 1" in content
+    assert "Сломанных ссылок: 1" in content
+    assert "exists.mp3" in content
+    assert "missing.flac" in content
+
+
+def test_checkin_xspf_diff_resolves_relative_locations(tmp_path, mock_config_paths, capsys):
+    """Абсолютный и относительный пути к одному файлу считаются одинаковыми."""
+    music_dir = tmp_path / "music"
+    music_dir.mkdir()
+    (music_dir / "song.mp3").write_text("data", encoding="utf-8")
+
+    playlist1 = tmp_path / "pl1.xspf"
+    playlist2 = tmp_path / "sub" / "pl2.xspf"
+    playlist2.parent.mkdir()
+    absolute_location = "file:///" + (music_dir / "song.mp3").as_posix()
+    _write_playlist(playlist1, [absolute_location])
+    _write_playlist(playlist2, ["../music/song.mp3"])
+
+    diff_output = mock_config_paths['xspf_diff']
+    result = checkin_xspf_diff(str(playlist1), str(playlist2), str(diff_output))
+
+    assert result["all_diffs"] == []
+    assert result["common"] == 1
+
+
 def test_read_playlist_supports_namespaces_cdata_entities_and_attributes(tmp_path):
     """read_playlist читает namespace, CDATA и сущности, декодируя их корректно."""
     playlist = tmp_path / "complex.xspf"

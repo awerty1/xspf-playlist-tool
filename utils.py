@@ -103,6 +103,27 @@ def get_location_elements(root: ET.Element) -> List[ET.Element]:
     ]
 
 
+def is_absolute_file_path(path: str) -> bool:
+    """Проверяет абсолютность пути с учётом Windows-дисков и UNC на любой ОС."""
+    if not path:
+        return False
+    normalized = path.replace('\\', '/')
+    if normalized.startswith('/'):
+        return True
+    if len(normalized) >= 2 and normalized[0].isalpha() and normalized[1] == ':':
+        return True
+    return os.path.isabs(path)
+
+
+def resolve_playlist_location(location: str, playlist_path: str) -> str:
+    """Разрешает относительный <location> относительно папки плейлиста."""
+    if not location or is_absolute_file_path(location):
+        return location
+    playlist_dir = os.path.dirname(os.path.abspath(playlist_path))
+    resolved = os.path.normpath(os.path.join(playlist_dir, location))
+    return resolved.replace('\\', '/')
+
+
 def read_playlist(playlist_path: str) -> List[PlaylistPath]:
     """
     Прочитать XSPF плейлист и извлечь пути к файлам.
@@ -118,6 +139,7 @@ def read_playlist(playlist_path: str) -> List[PlaylistPath]:
             # Удаляем "file:///" если присутствует
             if path.startswith('file:///'):
                 path = path[8:]  # Удаляем "file:///"
+            path = resolve_playlist_location(path, playlist_path)
             paths.append(PlaylistPath(path_to_file=path))
 
     except Exception as e:

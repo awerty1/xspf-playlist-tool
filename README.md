@@ -28,7 +28,7 @@ Information about duplicate files is written to the file `file_not_found.txt`.
 Existing reports and playlists are never overwritten: if the target file already exists, a `_1`, `_2`, ... suffix is 
 added (for example, `xspf_diff.txt` -> `xspf_diff_1.txt`).
 
-Playlist editing is XML-aware: namespaces, track metadata (`title`, `duration`, `extension`), attributes, entities (`&amp;`, `&#39;`) and CDATA are handled and preserved.
+Playlist editing is XML-aware: namespaces, track metadata (`title`, `duration`, `extension`), attributes, entities (`&amp;`, `&#39;`) and CDATA are handled and preserved. Relative `<location>` paths are resolved relative to the playlist's folder.
 
 # Running
 You can pass up to two playlist paths directly (works even without `config.ini`; on Windows you can also drag and drop a playlist onto the exe):
@@ -109,7 +109,7 @@ xspf_playlist_tool/
 
 Существующие отчёты и плейлисты не перезаписываются: если файл с таким именем уже есть, к имени добавляется суффикс `_1`, `_2`, ... (например, `xspf_diff.txt` → `xspf_diff_1.txt`).
 
-Правка плейлистов работает через XML-дерево: namespace, метаданные треков (`title`, `duration`, `extension`), атрибуты, сущности (`&amp;`, `&#39;`) и CDATA сохраняются.
+Правка плейлистов работает через XML-дерево: namespace, метаданные треков (`title`, `duration`, `extension`), атрибуты, сущности (`&amp;`, `&#39;`) и CDATA сохраняются. Относительные пути в `<location>` разрешаются относительно папки плейлиста.
 
 ## Запуск
 Можно передать до двух путей к плейлистам аргументами (работает даже без `config.ini`; в Windows также можно перетащить плейлист на exe):
