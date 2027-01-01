@@ -5,9 +5,25 @@
 """
 
 import datetime
+import os
+import sys
 from typing import List
 
-from config import *
+import styling_constants as sc
+from config import (
+    config_manager,
+    get_broken_links_dir,
+    get_diff_playlist_path,
+    get_directory_path,
+    get_first_playlist_path,
+    get_new_path,
+    get_not_found_path,
+    get_playlists_dir,
+    get_playlists_edited_dir,
+    get_saved_file_path,
+    get_second_playlist_path,
+    get_xspf_diff_path,
+)
 
 
 # --- ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ---

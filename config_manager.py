@@ -65,7 +65,6 @@ class ConfigManager:
                 'merged_playlist': os.path.join(exe_dir, 'playlists_edited', 'merged_playlist.xspf'),
             },
             'SETTINGS': {
-                'goodbye_msg': 'Вы успешно вышли из программы. Хорошего вам дня!',
                 'auto_create_dirs': 'yes',
                 'use_relative_paths': 'no',
                 'show_debug_info': 'no',
@@ -80,11 +79,6 @@ class ConfigManager:
         # Убираем лишние пробелы
         path = path.strip()
 
-        # Если путь уже абсолютный, нормализуем и возвращаем
-        if os.path.isabs(path):
-            normalized = os.path.normpath(path)
-            return normalized
-
         # Если путь содержит переменные окружения Windows (%VAR%)
         if '%' in path:
             # Пытаемся расширить переменные окружения
@@ -92,17 +86,17 @@ class ConfigManager:
                 expanded = os.path.expandvars(path)
                 if expanded != path:  # Если переменные были расширены
                     if os.path.isabs(expanded):
-                        normalized = os.path.normpath(expanded)
-                        return normalized
+                        return os.path.normpath(expanded).replace('\\', '/')
             except (TypeError, OSError):
                 pass
 
+        # Если путь уже абсолютный, нормализуем и возвращаем
+        if os.path.isabs(path):
+            return os.path.normpath(path).replace('\\', '/')
+
         # Делаем путь абсолютным относительно директории exe
         abs_path = os.path.join(self.exe_dir, path)
-        normalized = os.path.normpath(abs_path)
-        result = normalized.replace('\\', '/')
-
-        return result
+        return os.path.normpath(abs_path).replace('\\', '/')
 
     def denormalize_path(self, path: str) -> str:
         """Преобразует абсолютный путь в относительный (если он внутри exe директории)."""
@@ -191,6 +185,17 @@ class ConfigManager:
 
         # Сохраняем
         self.config[section][option] = value_to_save
+
+    def init_default_config_in_memory(self) -> None:
+        """Заполняет конфигурацию значениями по умолчанию без записи файла на диск."""
+        self.config = configparser.ConfigParser()
+        for section, options in self.default_config.items():
+            self.config[section] = {}
+            for key, value in options.items():
+                if any(x in key.lower() for x in ['path', 'dir', 'file']):
+                    self.config[section][key] = self.denormalize_path(str(value))
+                else:
+                    self.config[section][key] = str(value)
 
     def create_default_config(self) -> None:
         """Создает конфигурационный файл с настройками по умолчанию."""
@@ -624,6 +629,7 @@ def create_directories() -> None:
     config_manager.create_directories()
 
 
-# Автоматически загружаем конфигурацию при импорте модуля
-load_config()
+# Автоматически загружаем конфигурацию при импорте модуля (если файл уже есть)
+if os.path.exists(config_manager.config_path):
+    load_config()
 create_directories()

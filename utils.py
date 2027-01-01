@@ -3,10 +3,10 @@
 """
 
 import os
-import re
 import time
 import html
 import urllib.parse
+import xml.etree.ElementTree as ET
 from typing import Tuple, List
 from dataclasses import dataclass
 
@@ -31,32 +31,115 @@ def get_file_path_and_filename_wo_ext(path: str) -> Tuple[str, str]:
     return directory, filename_wo_ext
 
 
+def get_unique_path(file_path: str) -> str:
+    """
+    Вернуть путь, не занятый существующим файлом или папкой.
+    Если file_path свободен, возвращается он же; иначе добавляется суффикс
+    _1, _2, ... перед расширением: report.txt -> report_1.txt -> report_2.txt.
+    """
+    if not os.path.lexists(file_path):
+        return file_path
+
+    base, ext = os.path.splitext(file_path)
+    counter = 1
+    while True:
+        candidate = f"{base}_{counter}{ext}"
+        if not os.path.lexists(candidate):
+            return candidate
+        counter += 1
+
+
 def generate_multiplied_separator_line(separator: str, length: int) -> str:
     """Сгенерировать строку-разделитель заданной длины."""
     return separator * length
 
 
+def get_local_tag_name(tag) -> str:
+    """Возвращает локальное имя XML-тега без namespace: {uri}location -> location."""
+    if not isinstance(tag, str):
+        return ''
+    return tag.rsplit('}', 1)[-1]
+
+
+def _register_tree_namespaces(root: ET.Element) -> None:
+    """Регистрирует стандартные namespace XSPF/VLC, чтобы не терять префиксы при записи."""
+    uris = set()
+    for elem in root.iter():
+        if isinstance(elem.tag, str) and elem.tag.startswith('{'):
+            uris.add(elem.tag[1:].split('}', 1)[0])
+        for attr_name in elem.attrib:
+            if attr_name.startswith('{'):
+                uris.add(attr_name[1:].split('}', 1)[0])
+
+    for uri in uris:
+        if uri in ('http://xspf.org/ns/0/', 'https://xspf.org/ns/0/'):
+            ET.register_namespace('', uri)
+        elif 'videolan.org' in uri:
+            ET.register_namespace('vlc', uri)
+
+
+def parse_xspf_tree(playlist_path: str) -> ET.ElementTree:
+    """Читает XSPF-файл в XML-дерево, поддерживая namespace, CDATA и сущности."""
+    tree = ET.parse(playlist_path)
+    _register_tree_namespaces(tree.getroot())
+    return tree
+
+
+def save_xspf_tree(tree: ET.ElementTree, output_path: str) -> None:
+    """Сохраняет XML-дерево XSPF в UTF-8 с XML-декларацией."""
+    body = ET.tostring(tree.getroot(), encoding='unicode')
+    with open(output_path, 'w', encoding='utf-8') as output_file:
+        output_file.write('<?xml version="1.0" encoding="UTF-8"?>\n')
+        output_file.write(body)
+        if not body.endswith('\n'):
+            output_file.write('\n')
+
+
+def get_location_elements(root: ET.Element) -> List[ET.Element]:
+    """Возвращает все элементы <location> (в любом namespace) в порядке документа."""
+    return [
+        elem for elem in root.iter()
+        if get_local_tag_name(elem.tag) == 'location'
+    ]
+
+
+def is_absolute_file_path(path: str) -> bool:
+    """Проверяет абсолютность пути с учётом Windows-дисков и UNC на любой ОС."""
+    if not path:
+        return False
+    normalized = path.replace('\\', '/')
+    if normalized.startswith('/'):
+        return True
+    if len(normalized) >= 2 and normalized[0].isalpha() and normalized[1] == ':':
+        return True
+    return os.path.isabs(path)
+
+
+def resolve_playlist_location(location: str, playlist_path: str) -> str:
+    """Разрешает относительный <location> относительно папки плейлиста."""
+    if not location or is_absolute_file_path(location):
+        return location
+    playlist_dir = os.path.dirname(os.path.abspath(playlist_path))
+    resolved = os.path.normpath(os.path.join(playlist_dir, location))
+    return resolved.replace('\\', '/')
+
+
 def read_playlist(playlist_path: str) -> List[PlaylistPath]:
     """
     Прочитать XSPF плейлист и извлечь пути к файлам.
-    Поддерживает как простые XSPF, так и с пространствами имен.
+    Поддерживает namespace, CDATA и XML-сущности (через ElementTree).
     """
     paths = []
 
     try:
-        with open(playlist_path, 'r', encoding='utf-8') as file:
-            content = file.read()
+        tree = parse_xspf_tree(playlist_path)
 
-        # Используем регулярные выражения для поиска location тегов
-        # Игнорируем пространства имен
-        pattern = r'<location[^>]*>(.*?)</location>'
-        matches = re.findall(pattern, content, re.IGNORECASE | re.DOTALL)
-
-        for match in matches:
-            path = match.strip()
+        for location_elem in get_location_elements(tree.getroot()):
+            path = (location_elem.text or '').strip()
             # Удаляем "file:///" если присутствует
             if path.startswith('file:///'):
                 path = path[8:]  # Удаляем "file:///"
+            path = resolve_playlist_location(path, playlist_path)
             paths.append(PlaylistPath(path_to_file=path))
 
     except Exception as e:
@@ -168,12 +251,11 @@ class Statistics:
 
             if self.total_files >= 0:
                 print(f"Всего треков: {self.total_files}")
-            if self.broken_links >= 0:
-                percentage = (self.broken_links / self.total_files * 100) if self.total_files > 0 else 0
-                print(f"Сломанных ссылок: {self.broken_links} ({percentage:.1f}%)")
-            if self.working_links >= 0:
-                percentage = (self.working_links / self.total_files * 100) if self.total_files > 0 else 0
-                print(f"Рабочих ссылок: {self.working_links} ({percentage:.1f}%)")
+            if self.broken_links > 0 or self.working_links > 0:
+                broken_pct = (self.broken_links / self.total_files * 100) if self.total_files > 0 else 0
+                working_pct = (self.working_links / self.total_files * 100) if self.total_files > 0 else 0
+                print(f"Сломанных ссылок: {self.broken_links} ({broken_pct:.1f}%)")
+                print(f"Рабочих ссылок: {self.working_links} ({working_pct:.1f}%)")
             if self.not_found_files > 0:
                 percentage = (self.not_found_files / self.total_files * 100) if self.total_files > 0 else 0
                 print(f"Ненайденных файлов: {self.not_found_files} ({percentage:.1f}%)")

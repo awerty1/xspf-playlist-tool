@@ -1,140 +1,166 @@
-# Description
-Program to help with repairs playlists format XSPF.
-
-# Functions
-1. 🧐📂 Analysis for broken paths. The program helps identify any broken paths within the XSPF playlist. 
-This can be useful for finding and fixing paths that are no longer valid or accessible.
-2. 🔄📂 Simple replacing paths(!There are no other folders in the folder!). It allows you to replace paths within the 
-playlist to a specific directory in which all files without sub folders are located. This is handy if you want to fix broken paths ones.
-3. 🔄📂 Smart replacing paths(!There are other folders in the folder!). Performs intelligent path replacement. 
-It scans all sub folders within a specified folder and searches for file names. 
-If a matching file name is found, it updates the file path in the corresponding XSPF file. 
-If file names are repeated, records information about this.
-4. 📃🔍 Checking 2 files XSPF for difference. The program can compare two XSPF files and highlight the differences between them. 
-This feature helps you identify any additions, removals, or modifications made between the two versions.
-5. 📂➕💾 Create a new file with new files by difference. 
-It offers the ability to create a new XSPF file that contains the files present in one version but not in another. 
-This feature helps you keep your playlist up to date by adding any new files that might have been added since the last update.
-
-# Realisation/examples
-1. For "analysis for broken paths" will created `broken_link.txt` file with report.
-2. For "simple replacing paths" will create new one with added `_siedited` text in name of file `.xspf`.
-3. For "smart replacing paths" will create new one with added `_smedited` text in name of file `.xspf`. 
-Also, will be created `file_not_found.txt`. 
-Information about duplicate files is written to the file `file_not_found.txt`.
-4. For "checking 2 files XSPF for difference" will create `xspf_diff.txt` file with report.
-5. For "create a new file with new files by difference" will create `diff_playlist.xspf` playlist.
-
-
-# Project structure
-```chatinput
-xspf_playlist_tool/
-│
-├── config.py              # Конфигурация проекта
-├── main.py                # Основной файл запуска
-├── playlist_analyzer.py   # Основная логика работы с плейлистами
-├── utils.py               # Вспомогательные функции
-│
-├── playlists_edited/      # Папка для отредактированных плейлистов (создастся автоматически)
-├── broken_links/          # Папка для отчетов (создастся автоматически)
-│
-├── requirements.txt       # Зависимости Python
-└── README.md              # Описание проекта
-```
-
-# PyInstaller
-1. Установите PyInstaller:
-    `pip install pyinstaller`
-2. Создайте main.spec файл в корне проекта
-3. Соберите .exe файл:
-    ```
-    # Для сборки одного файла
-    pyinstaller --onefile main.spec
-    
-    # Или для сборки с отдельной папкой (рекомендуется для отладки)
-    pyinstaller main.spec
-    ```
-4. Если нужна кастомизация сборки:
-    ```
-    # С одной иконкой
-    pyinstaller --onefile --icon=icon.ico main.spec
-    
-    # Без консольного окна (только для GUI приложений)
-    pyinstaller --onefile --noconsole main.spec
-    
-    # С дополнительными параметрами
-    pyinstaller --onefile --add-data "config.py;." --add-data "playlist_analyzer.py;." main.py
-    ```
-
-
-# RU version
+**English** | [Русский](README.ru.md)
 
 # XSPF Playlist Tool
 
-**Утилита для анализа и восстановления XSPF-плейлистов**
+[![CI](https://github.com/awerty1/xspf-playlist-tool/actions/workflows/ci.yml/badge.svg)](https://github.com/awerty1/xspf-playlist-tool/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/awerty1/xspf-playlist-tool)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/)
 
-Программа для помощи в ремонте и управлении плейлистами формата XSPF.
+Console utility for diagnosing and repairing XSPF playlists (VLC): finding broken links,
+simple and smart path replacement, comparing two playlists, creating a playlist from
+differences, and merging playlists.
 
-## Функции
+- **No runtime dependencies** — only the Python standard library.
+- **Interactive menu** in the console (menu items `0`–`9`; interface messages are in Russian).
+- **Safe by default** — existing reports and playlists are never overwritten.
 
-1.  **🧐📂 Анализ на сломанные пути.** Программа помогает выявить все "сломанные" (несуществующие) пути в XSPF-плейлисте. Это полезно для поиска и исправления ссылок, которые больше не являются действительными или доступными.
-2.  **🔄📂 Простая замена путей.** Позволяет заменить базовый путь для всех файлов в плейлисте. Удобно, если все файлы были перемещены в одну директорию, и нужно обновить только начальную часть пути.
-3.  **🔄📂 Умная замена путей.** Выполняет интеллектуальную замену путей. Сканирует указанную директорию и все её поддиректории, ищет файлы по имени, и если находит совпадение, обновляет путь в XSPF-файле. Если файлы с одинаковыми именами найдены в нескольких местах, информация о дубликатах записывается в отчёт.
-4.  **📃🔍 Сравнение двух XSPF-файлов.** Программа может сравнить два XSPF-файла и выделить различия между ними. Эта функция помогает определить, какие треки уникальны для каждого из плейлистов.
-5.  **📂➕💾 Создание нового плейлиста из различий.** Предлагает возможность создать новый XSPF-файл, содержащий треки, найденные в одном из плейлистов, но отсутствующие в другом (на основе отчёта различий).
+![XSPF Playlist Tool demo](docs/screenshot.svg)
 
-## Реализация / Примеры
+## Features
 
-1.  Для **"анализа сломанных путей"** создаётся файл отчёта (по умолчанию `broken_links/broken_links.txt`).
-2.  Для **"простой замены путей"** создаётся новый плейлист с добавлением `_siedited` к имени файла (например, `playlist_siedited.xspf`).
-3.  Для **"умной замены путей"** создаётся новый плейлист с добавлением `_smedited` к имени файла (например, `playlist_smedited.xspf`). Также создаётся файл отчёта `files_not_found.txt`, содержащий список файлов, которые не были найдены, и информацию о дубликатах.
-4.  Для **"сравнения двух XSPF-файлов"** создаётся файл отчёта `xspf_diff.txt`, содержащий различия.
-5.  Для **"создания нового плейлиста из различий"** создаётся новый XSPF-файл (например, `diff_playlist.xspf`) на основе данных из `xspf_diff.txt`.
+- **Analyze broken links** — checks every `<location>` in an XSPF playlist and writes a report
+  with working and broken paths.
+- **Simple path replacement** — replaces the base folder for all tracks when files live in a
+  single directory (no subfolders).
+- **Smart path replacement** — searches a selected folder recursively by file name, updates
+  the playlist in place in a new file, and reports missing files and duplicates.
+- **Compare two playlists** — finds common and unique tracks and produces a human-readable
+  `xspf_diff.txt` report plus a JSON manifest (`xspf_diff.json`) for the next operation.
+- **Create a playlist from differences** — builds a new XSPF file from the tracks unique to
+  one playlist, using the JSON manifest.
+- **Merge playlists** — combines two playlists into a new one, removing duplicates and
+  preserving order.
 
-## Структура проекта
-```chatinput
-xspf_playlist_tool/
-│
-├── main.py                 # Основной файл запуска программы
-├── ui.py                   # Модуль для централизованного управления пользовательским интерфейсом
-├── config_manager.py       # Менеджер конфигурации (чтение/запись config.ini)
-├── config.py               # Функции для получения актуальных путей из config_manager
-├── playlist_analyzer.py    # Основная логика анализа, замены, сравнения плейлистов
-├── utils.py                # Вспомогательные функции (парсинг XSPF, работа с путями, статистика)
-├── styling_constants.py    # Константы для оформления (цвета, ширины, и т.д.)
-│
-├── playlists/              # Папка для исходных плейлистов (по умолчанию)
-├── playlists_edited/       # Папка для отредактированных плейлистов (создаётся автоматически)
-├── broken_links/           # Папка для отчётов (создаётся автоматически)
-│
-├── config.ini              # Файл конфигурации (создаётся автоматически при первом запуске)
-├── requirements.txt        # Зависимости Python (если есть)
-└── README.md               # Описание проекта (этот файл)
+## Quick start (3 commands)
+
+Requires **Python 3.11+**. Nothing to install — runtime uses the standard library only.
+
+```bash
+git clone https://github.com/awerty1/xspf-playlist-tool.git
+cd xspf-playlist-tool
+python main.py examples/playlist_demo.xspf
 ```
 
-## PyInstaller
+The interactive menu opens. To try the full repair scenario, follow
+[`examples/README.md`](examples/README.md).
 
-1.  Установите PyInstaller:
-    `pip install pyinstaller`
-2.  Создайте `main.spec` файл в корне проекта (при необходимости настроить сборку).
-3.  Соберите `.exe` файл:
-    ```bash
-    # Для сборки одного файла (рекомендуется)
-    pyinstaller --onefile main.spec
+### Windows executable
 
-    # Или для сборки с отдельной папкой (рекомендуется для отладки)
-    pyinstaller main.spec
-    ```
-4.  Примеры кастомизации сборки:
-    ```bash
-    # С иконкой
-    pyinstaller --onefile --icon=icon.ico main.spec
+Download `XSPF_Playlist_Tool.exe` from [GitHub Releases](https://github.com/awerty1/xspf-playlist-tool/releases)
+and run it with a playlist path (or drag and drop a `.xspf` file onto the exe):
 
-    # С дополнительными файлами (например, config.ini)
-    pyinstaller --onefile --add-data "config.ini;." main.spec
+```powershell
+.\XSPF_Playlist_Tool.exe path\to\playlist.xspf
+```
 
-    # Без консольного окна (только для GUI приложений, здесь не подходит)
-    # pyinstaller --onefile --noconsole main.spec
-    ```
+## Command line usage
 
+```bash
+python main.py
+python main.py path/to/playlist.xspf
+python main.py path/to/playlist1.xspf path/to/playlist2.xspf
+```
 
+- Up to two positional playlist paths are accepted: the first becomes the main playlist and
+  the second becomes the second playlist for the current session.
+- Playlist paths work even without `config.ini` — defaults are used in memory for that run.
+- In Windows, dropping a `.xspf` file onto `XSPF_Playlist_Tool.exe` passes its path as an argument.
+
+## Menu
+
+| # | Action |
+|---|---|
+| `0` | Edit `config.ini` interactively |
+| `1` | Analyze broken paths |
+| `2` | Simple path replacement |
+| `3` | Smart path replacement |
+| `4` | Compare two playlists |
+| `5` | Create a playlist from differences |
+| `6` | Merge two playlists |
+| `7` | Reload settings from config |
+| `8` | Show current settings |
+| `9` | Exit |
+
+## Outputs and safety
+
+| Operation | Result |
+|---|---|
+| Analyze | `broken_links/broken_links.txt` |
+| Simple replacement | `playlists_edited/<name>_siedited.xspf` |
+| Smart replacement | `playlists_edited/<name>_smedited.xspf` and `broken_links/files_not_found.txt` |
+| Compare | `broken_links/xspf_diff.txt` + `xspf_diff.json` |
+| Playlist from diff | `playlists/diff_playlist.xspf` |
+| Merge | `playlists_edited/merged_playlist.xspf` |
+
+Existing reports and playlists are never overwritten: if the target file already exists, a
+`_1`, `_2`, ... suffix is added (for example, `xspf_diff.txt` -> `xspf_diff_1.txt`). The
+`_siedited` and `_smedited` suffixes are intentional file names. If smart replacement finds
+no matching files, no new playlist is created (only the report is written).
+
+## XSPF handling
+
+- Playlists are read and edited with `xml.etree.ElementTree`.
+- Namespaces and prefixes (`xspf`, `vlc`) are preserved; track metadata (`title`, `duration`,
+  `extension`, `vlc:id`), attributes, XML entities (`&amp;`, `&#39;`) and CDATA are kept on edit.
+- `<location>` values are written as `file:///` plus URL-encoded paths.
+- Relative `<location>` paths are resolved relative to the playlist's folder; absolute
+  Windows/POSIX/UNC paths are left as-is.
+
+## Configuration
+
+`config.ini` is looked up next to the script (or next to the exe). On the first normal launch
+it is created with defaults; `config_example.ini` is a reference template. Paths can be
+absolute, relative to the program directory, or use Windows environment variables. Main keys:
+
+- `[PATHS]` — `first_playlist`, `second_playlist`, `diff_playlist`, `new_path`,
+  `directory_path`.
+- `[DIRECTORIES]` and `[FILES]` — where edited playlists and reports are written.
+- `[SETTINGS]` — `auto_create_dirs`, `use_relative_paths`, `show_debug_info`.
+
+Playlist paths passed on the command line are applied to the current session only and are not
+saved to `config.ini`.
+
+## Development
+
+```bash
+python -m venv .venv
+# Windows: .\.venv\Scripts\Activate.ps1
+# Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+pytest -q
+```
+
+`requirements.txt` contains test dependencies only (`pytest`). CI runs tests on Ubuntu,
+Windows and macOS with Python 3.11, 3.12 and 3.13.
+
+Build the Windows executable with PyInstaller:
+
+```powershell
+pip install pyinstaller
+pyinstaller --clean --noconfirm main.spec
+```
+
+Pushing a tag like `v1.0.0` triggers the `Release` workflow: it builds the exe on Windows,
+smoke-tests it, uploads it as a workflow artifact and attaches it to the GitHub Release.
+
+## Project structure
+
+```text
+main.py                # Entry point and interactive menu loop
+ui.py                  # Console output, colors, menu and input helpers
+playlist_analyzer.py   # Core operations: analyze, replace, diff, merge
+utils.py               # XSPF helpers, path utilities, file search, statistics
+config_manager.py      # config.ini handling and path normalization
+config.py              # Config path getters
+styling_constants.py   # UI constants and messages
+tests/                 # pytest suite (uses tmp_path, never touches real files)
+examples/              # Demo playlist, placeholder music and walkthrough
+docs/                  # README image assets
+config_example.ini     # Config template for documentation
+main.spec              # PyInstaller build specification
+TASKS.md               # Backlog and roadmap
+```
+
+## License
+
+[MIT](LICENSE)
