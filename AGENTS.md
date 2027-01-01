@@ -63,9 +63,10 @@ python main.py            # запуск утилиты
   отказ от парсинга txt-отчёта, чистка конфига и импортов, JSON-манифест различий.
 - M1 закрыт; M2 выполнен: ElementTree, CLI без конфига, относительные `<location>`,
   `examples/`, README EN/RU со скриншотом, release-workflow `.github/workflows/release.yml`.
-- Эпик M3 начат: T3.1 — ссылки в README переведены на `awerty1/xspf-playlist-tool`;
-  переименование репозитория и метаданные GitHub настраиваются вручную.
-  T3.3 (анонсы) отложена: UI русский, проект сырой. Остаётся T3.2 — Release v1.0.0.
+- M3: T3.1 (репозиторий `awerty1/xspf-playlist-tool`, description, topics) и
+  T3.2 (Release v1.0.0 с exe) выполнены. T3.3 (анонсы) отложена: UI русский, проект сырой.
+- Release-workflow собирает exe на Windows; `main.spec` не должен ссылаться на файлы,
+  которых нет в чистом клоне (это проверяет `tests/test_main_spec.py`).
 
 ## Definition of Done
 1. Поведение покрыто тестом (или изменён существующий).

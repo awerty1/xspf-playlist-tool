@@ -89,11 +89,13 @@
   (`softprops/action-gh-release`).
 
 ## M3. Публикация (🟢)
-- [~] **T3.1 Метаданные репозитория** — имя `xspf-playlist-tool`, description, topics
-  (`xspf`, `vlc`, `playlist`, `repair`, `broken-links`, `music`, `cli`).
-  Локальные ссылки в README обновлены на новое имя; переименование и настройки на GitHub
-  выполняются вручную в Settings репозитория (нужен доступ к GitHub).
-- [ ] **T3.2 Release v1.0.0** — exe + zip, краткие release notes.
+- [x] **T3.1 Метаданные репозитория** — репозиторий переименован в `xspf-playlist-tool`,
+  заданы description и topics (`xspf`, `vlc`, `playlist`, `repair`, `broken-links`, `music`,
+  `cli`), ссылки в README обновлены.
+- [x] **T3.2 Release v1.0.0** — тег `v1.0.0` на `main`; release-workflow собрал
+  `XSPF_Playlist_Tool.exe`, прикрепил его к GitHub Release (авто-notes) и загрузил артефакт
+  `XSPF_Playlist_Tool-windows`. По пути исправлен `main.spec`: убраны ссылки на
+  неотслеживаемые `.gitkeep`, из-за которых CI-сборка падала; добавлен `tests/test_main_spec.py`.
 - [ ] **T3.3 Анонсы (отложено)** — черновики постов для r/VLC, форума VideoLAN, Habr.
   Причина переноса: интерфейс пока полностью русский, проект сырой; вернуться после
   английской локализации UI и обкатки на первых пользователях.
