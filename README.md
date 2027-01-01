@@ -140,6 +140,9 @@ pip install pyinstaller
 pyinstaller --clean --noconfirm main.spec
 ```
 
+Pushing a tag like `v1.0.0` triggers the `Release` workflow: it builds the exe on Windows,
+smoke-tests it, uploads it as a workflow artifact and attaches it to the GitHub Release.
+
 ## Project structure
 
 ```text

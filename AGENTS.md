@@ -61,8 +61,8 @@ python main.py            # запуск утилиты
 ## Текущее состояние
 - Баги ядра исправлены (см. `TASKS.md`, эпик M1): порядок в merge, нормализация путей в diff,
   отказ от парсинга txt-отчёта, чистка конфига и импортов, JSON-манифест различий.
-- M1 закрыт; в M2 выполнены T2.1–T2.5 (ElementTree, CLI без конфига, относительные
-  `<location>`, `examples/`, README EN/RU со скриншотом). Осталась T2.6 — сборка exe в CI.
+- M1 закрыт; M2 выполнен: ElementTree, CLI без конфига, относительные `<location>`,
+  `examples/`, README EN/RU со скриншотом, release-workflow `.github/workflows/release.yml`.
 - Публикация на GitHub и продвижение — эпик M3.
 
 ## Definition of Done

@@ -143,6 +143,9 @@ pip install pyinstaller
 pyinstaller --clean --noconfirm main.spec
 ```
 
+Пуш тега вида `v1.0.0` запускает workflow `Release`: он собирает exe на Windows, прогоняет
+smoke-тест, загружает его артефактом и прикрепляет к GitHub Release.
+
 ## Структура проекта
 
 ```text

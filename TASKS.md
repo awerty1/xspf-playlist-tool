@@ -83,7 +83,10 @@
   языка вверху; скриншот `docs/screenshot.svg`; бейджи CI, MIT и Python 3.11+; раздел
   «3 команды для запуска»; ссылка на Releases (exe); пометка про stdlib;
   описаны возможности, CLI, меню, результаты, XSPF/конфигурация и разработка.
-- [ ] **T2.6 Сборка exe** — GitHub Actions: артефакт `.exe` по тегу и прикрепление в Release.
+- [x] **T2.6 Сборка exe** — `.github/workflows/release.yml`: по тегу `v*` на `windows-latest`
+  собирается `XSPF_Playlist_Tool.exe` (PyInstaller 3.13), прогоняется smoke-тест запуска,
+  exe загружается артефактом `XSPF_Playlist_Tool-windows` и прикрепляется к GitHub Release
+  (`softprops/action-gh-release`).
 
 ## M3. Публикация (🟢)
 - [ ] **T3.1 Метаданные репозитория** — имя `xspf-playlist-tool`, description, topics
