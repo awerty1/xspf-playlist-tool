@@ -2,19 +2,45 @@ name: CI
 
 on:
   push:
-  pull_request:
+  workflow_dispatch:
+
+# Новый push в ту же ветку/тег отменяет устаревший прогон.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  # Linux и Windows можно гонять параллельно.
   test:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         python-version: ["3.11", "3.12", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install test dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run tests
+        run: python -m pytest -q
+
+  # macOS-раннеры ограничены по параллельности, поэтому запускаем их
+  # последовательно (max-parallel: 1), чтобы джобы не отменялись в очереди.
+  # Intel-образ выбран из-за очередей на arm64-раннеры macOS.
+  test-macos:
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install test dependencies
