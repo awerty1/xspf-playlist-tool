@@ -19,8 +19,8 @@ jobs:
         python-version: ["3.11", "3.12", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install test dependencies
@@ -30,16 +30,17 @@ jobs:
 
   # macOS-раннеры ограничены по параллельности, поэтому запускаем их
   # последовательно (max-parallel: 1), чтобы джобы не отменялись в очереди.
+  # Intel-образ выбран из-за очередей на arm64-раннеры macOS.
   test-macos:
     strategy:
       fail-fast: false
       max-parallel: 1
       matrix:
         python-version: ["3.11", "3.12", "3.13"]
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install test dependencies

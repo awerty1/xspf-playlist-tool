@@ -76,7 +76,8 @@ python main.py            # запуск утилиты
   которых нет в чистом клоне (это проверяет `tests/test_main_spec.py`).
 - Release v1.1.0 опубликован (тег `v1.1.0` на `main`); CI запускается по `push`
   и `workflow_dispatch` (без дублирующего `pull_request`), разделён на `test`
-  (Ubuntu/Windows) и `test-macos` (`max-parallel: 1`), настроен `concurrency`.
+  (Ubuntu/Windows) и `test-macos` (`max-parallel: 1`, `macos-26-intel`), настроен
+  `concurrency`; используются `actions/checkout@v5` и `actions/setup-python@v6`.
 
 ## Definition of Done
 1. Поведение покрыто тестом (или изменён существующий).
