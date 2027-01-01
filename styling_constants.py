@@ -3,6 +3,9 @@
 всего проекта XSPF Playlist Tool.
 """
 
+# Версия приложения (SemVer, см. Release workflow)
+APP_VERSION = "1.1.0"
+
 # ========== КОНСТАНТЫ ДЛЯ ОФОРМЛЕНИЯ (ШИРИНЫ, ДЛИНЫ) ==========
 # Ширины заголовков и разделителей
 PROGRAM_HEADER_WIDTH = 60
@@ -107,5 +110,4 @@ PARAM_PLAYLISTS_DIR = 'playlists'
 PARAM_PLAYLISTS_EDITED_DIR = 'playlists_edited'
 PARAM_BROKEN_LINKS_DIR = 'broken_links'
 
-# Прощальное сообщение при выходе (раньше хранилось в config.ini)
-GOODBYE_MESSAGE = 'Вы успешно вышли из программы. Хорошего вам дня!'
+# Прощальное сообщение при выходе теперь берётся из i18n (ключ goodbye.message)

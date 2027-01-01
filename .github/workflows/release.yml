@@ -31,19 +31,37 @@ jobs:
           Set-Content -Path $playlist -Value '<playlist xmlns="http://xspf.org/ns/0/"><trackList></trackList></playlist>' -Encoding UTF8
           "9" | .\dist\XSPF_Playlist_Tool.exe $playlist
           if ($LASTEXITCODE -ne 0) { throw "exe exited with code $LASTEXITCODE" }
+          $version = & .\dist\XSPF_Playlist_Tool.exe --version
+          if ($LASTEXITCODE -ne 0) { throw "exe --version exited with code $LASTEXITCODE" }
+          if (-not $version) { throw "exe --version returned empty output" }
           if (-not (Test-Path ".\dist\XSPF_Playlist_Tool.exe")) { throw "exe not found" }
           if (Test-Path ".\dist\config.ini") { throw "config.ini must not be created when playlist is passed" }
+
+      - name: Create release archive
+        shell: pwsh
+        run: |
+          $staging = Join-Path $env:RUNNER_TEMP "release"
+          New-Item -ItemType Directory -Path $staging -Force | Out-Null
+          Copy-Item "dist\XSPF_Playlist_Tool.exe" $staging
+          Copy-Item "README.md", "README.ru.md", "LICENSE", "config_example.ini" $staging
+          $archive = "dist\XSPF_Playlist_Tool-windows.zip"
+          Compress-Archive -Path (Join-Path $staging "*") -DestinationPath $archive -Force
+          if (-not (Test-Path $archive)) { throw "release archive not found" }
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: XSPF_Playlist_Tool-windows
-          path: dist/XSPF_Playlist_Tool.exe
+          path: |
+            dist/XSPF_Playlist_Tool.exe
+            dist/XSPF_Playlist_Tool-windows.zip
           if-no-files-found: error
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/XSPF_Playlist_Tool.exe
+          files: |
+            dist/XSPF_Playlist_Tool.exe
+            dist/XSPF_Playlist_Tool-windows.zip
           fail_on_unmatched_files: true
           generate_release_notes: true

@@ -12,6 +12,8 @@ import traceback
 import urllib.parse
 from collections import defaultdict
 
+import console
+import i18n
 import styling_constants as sc
 from config import get_playlists_edited_dir, get_saved_file_path
 from utils import (
@@ -99,7 +101,7 @@ def _find_latest_diff_manifest(diff_file_path: str) -> str | None:
 
 
 def print_progress_bar(iteration: int, total: int, prefix: str = '',
-                       suffix: str = '', length: int = sc.PROGRESS_BAR_LENGTH, fill: str = '█'):
+                       suffix: str = '', length: int = sc.PROGRESS_BAR_LENGTH, fill: str = '#'):
     """Печатает прогресс-бар."""
     percent = "{0:.1f}".format(100 * (iteration / float(total)))
     filled_length = int(length * iteration // total)
@@ -113,21 +115,21 @@ def analyze_playlist(playlist_path: str) -> None:
     Создает отчет в broken_links.txt.
     """
 
-    stats.start_operation("Анализ сломанных ссылок")
+    stats.start_operation(i18n.t("analyzer.op.analyze"))
 
     try:
         playlist_paths = read_playlist(playlist_path)
         stats.total_files = len(playlist_paths)
 
         if not playlist_paths:
-            print(f"[X] Не удалось прочитать пути из плейлиста: {playlist_path}")
+            console.print_error(i18n.t("analyzer.analyze.read_failed", path=playlist_path))
             stats.end_operation()
             return
 
         playlist_filename = get_filename(playlist_path)
 
-        print(f"\nАнализируемый плейлист: {playlist_filename}")
-        print(f"Всего файлов для проверки: {stats.total_files}")
+        print("\n" + i18n.t("analyzer.analyze.playlist", name=playlist_filename))
+        print(i18n.t("analyzer.analyze.total_to_check", count=stats.total_files))
 
         # Определяем ширину консоли для форматирования
         try:
@@ -139,7 +141,7 @@ def analyze_playlist(playlist_path: str) -> None:
         broken_links = []
         working_links = []
 
-        print("\nПроверка файлов...")
+        print("\n" + i18n.t("analyzer.analyze.checking_files"))
 
         # Проверяем все пути
         for i, link in enumerate(playlist_paths):
@@ -154,7 +156,7 @@ def analyze_playlist(playlist_path: str) -> None:
             # Показываем прогресс
             if i % sc.ANALYSIS_PROGRESS_UPDATE_INTERVAL == 0 or i == len(playlist_paths) - 1:
                 print_progress_bar(i + 1, len(playlist_paths),
-                                   prefix='Проверка ссылок:',
+                                   prefix=i18n.t('analyzer.analyze.progress_prefix'),
                                    suffix=f'{i + 1}/{len(playlist_paths)}')
 
         stats.broken_links = len(broken_links)
@@ -166,15 +168,20 @@ def analyze_playlist(playlist_path: str) -> None:
 
         with open(report_path, 'w', encoding='utf-8') as output_file:
             # Заголовок отчета
-            output_file.write(f"Отчет анализа плейлиста: {playlist_filename}\n")
-            output_file.write(f"Дата создания: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
-            output_file.write(f"Всего файлов: {stats.total_files}\n")
-            output_file.write(f"Рабочих ссылок: {stats.working_links}\n")
-            output_file.write(f"Сломанных ссылок: {stats.broken_links}\n")
+            output_file.write(i18n.t("analyzer.analyze.report_title", name=playlist_filename))
+            output_file.write(i18n.t(
+                "analyzer.analyze.report_created_at",
+                date=datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+            ))
+            output_file.write(i18n.t("analyzer.analyze.report_total", count=stats.total_files))
+            output_file.write(i18n.t("analyzer.analyze.report_working", count=stats.working_links))
+            output_file.write(i18n.t("analyzer.analyze.report_broken", count=stats.broken_links))
             output_file.write("=" * sc.REPORT_HEADER_WIDTH + "\n\n")
 
             if broken_links:
-                output_file.write(f"СЛОМАННЫЕ ССЫЛКИ ({len(broken_links)}):\n\n")
+                output_file.write(i18n.t("analyzer.analyze.report_broken_section",
+                                         count=len(broken_links)))
+                output_file.write("\n\n")
                 for i, link in enumerate(broken_links, 1):
                     # Декодируем путь для читаемости
                     clean_path = clean_file_path(link.path_to_file)
@@ -182,19 +189,23 @@ def analyze_playlist(playlist_path: str) -> None:
 
             if working_links:
                 output_file.write(f"\n{'=' * sc.REPORT_HEADER_WIDTH}\n\n")
-                output_file.write(f"РАБОЧИЕ ССЫЛКИ ({len(working_links)}):\n\n")
+                output_file.write(i18n.t("analyzer.analyze.report_working_section",
+                                         count=len(working_links)))
+                output_file.write("\n\n")
                 for i, link in enumerate(working_links, 1):
                     clean_path = clean_file_path(link.path_to_file)
                     output_file.write(f"{i:3d}. {clean_path}\n")
 
         # Вывод результатов в консоль
-        print(f"\n{'=' * sc.RESULT_SEPARATOR_WIDTH}")
-        print(f"РЕЗУЛЬТАТЫ АНАЛИЗА: {playlist_filename}")
-        print(f"{'=' * sc.RESULT_SEPARATOR_WIDTH}")
+        print("\n" + console.colorize("=" * sc.RESULT_SEPARATOR_WIDTH, console.Style.HEADER))
+        print(console.colorize(i18n.t("analyzer.analyze.results", name=playlist_filename),
+                               console.Style.HEADER))
+        print(console.colorize("=" * sc.RESULT_SEPARATOR_WIDTH, console.Style.HEADER))
 
         # Отображение сломанных ссылок
         if broken_links:
-            print(f"\n[!] СЛОМАННЫЕ ССЫЛКИ ({len(broken_links)}):")
+            console.print_warning(i18n.t("analyzer.analyze.broken_section",
+                                         count=len(broken_links)))
 
             # Определяем, сколько ссылок показывать полностью
             links_to_show = min(len(broken_links), sc.MAX_BROKEN_LINKS_TO_SHOW_FULL)
@@ -221,7 +232,8 @@ def analyze_playlist(playlist_path: str) -> None:
 
             # Если есть еще ссылки, показываем их свернуто
             if len(broken_links) > links_to_show:
-                print(f"\n  ... и еще {len(broken_links) - links_to_show} ссылок")
+                print("\n  " + i18n.t("analyzer.analyze.more_links",
+                                      count=len(broken_links) - links_to_show))
 
                 # Показываем первые несколько символов остальных ссылок
                 for i in range(links_to_show, min(links_to_show + 3, len(broken_links))):
@@ -230,34 +242,34 @@ def analyze_playlist(playlist_path: str) -> None:
                     print(f"  {i + 1:2d}. .../{filename}")
 
                 if len(broken_links) > links_to_show + 3:
-                    print(f"  ...")
+                    print("  ...")
         else:
-            print(f"\n[✓] СЛОМАННЫХ ССЫЛОК НЕ НАЙДЕНО")
+            console.print_success(i18n.t("analyzer.analyze.no_broken"))
 
         # Информация о файле отчета
-        print(f"\nОтчет сохранен:")
+        print("\n" + i18n.t("analyzer.analyze.report_saved"))
         report_size = os.path.getsize(report_path) if os.path.exists(report_path) else 0
-        print(f"   Файл: {report_path}")
-        print(f"   Размер: {report_size:,} байт")
+        print(i18n.t("analyzer.analyze.report_file", path=report_path))
+        print(i18n.t("analyzer.analyze.report_size", size=report_size))
 
         # Совет по исправлению
         if broken_links:
-            print(f"\nРЕКОМЕНДАЦИИ:")
-            print(f"   1. Проверьте существование указанных файлов")
-            print(f"   2. Используйте 'Умную замену путей' (пункт 3 в меню)")
-            print(f"   3. Проверьте права доступа к файлам")
+            print("\n" + i18n.t("analyzer.analyze.recommendations"))
+            print(i18n.t("analyzer.analyze.rec1"))
+            print(i18n.t("analyzer.analyze.rec2"))
+            print(i18n.t("analyzer.analyze.rec3"))
 
-        print(f"\n{'=' * sc.RESULT_SEPARATOR_WIDTH}")
+        print("\n" + "=" * sc.RESULT_SEPARATOR_WIDTH)
         stats.end_operation()
 
     except FileNotFoundError as e:
-        print(f"[X] Файл не найден: {e}")
+        console.print_error(i18n.t("common.file_not_found", path=e))
         stats.end_operation()
     except PermissionError as e:
-        print(f"[X] Ошибка доступа: {e}")
+        console.print_error(i18n.t("common.access_error", error=e))
         stats.end_operation()
     except Exception as e:
-        print(f"[X] Ошибка при анализе плейлиста: {e}")
+        console.print_error(i18n.t("analyzer.analyze.error", error=e))
         traceback.print_exc()
         stats.end_operation()
 
@@ -268,12 +280,12 @@ def replace_path_simple(playlist_path: str, new_path: str) -> None:
     Создает новый плейлист с суффиксом _siedited.xspf.
     """
 
-    stats.start_operation("Простая замена путей")
+    stats.start_operation(i18n.t("analyzer.op.simple"))
 
     try:
         # Проверяем существование исходного файла
         if not os.path.exists(playlist_path):
-            print(f"[X] Файл не найден: {playlist_path}")
+            console.print_error(i18n.t("common.file_not_found", path=playlist_path))
             return
 
         directory, filename_wo_ext = get_file_path_and_filename_wo_ext(playlist_path)
@@ -287,9 +299,9 @@ def replace_path_simple(playlist_path: str, new_path: str) -> None:
         _ensure_parent_dir(output_path)
         display_output_path = output_path.replace(os.sep, '/')
 
-        print(f"\nИсходный плейлист: {playlist_path}")
-        print(f"Новый путь: {new_path}")
-        print(f"Выходной файл: {display_output_path}")
+        print("\n" + i18n.t("analyzer.simple.source_playlist", path=playlist_path))
+        print(i18n.t("analyzer.simple.new_path", path=new_path))
+        print(i18n.t("analyzer.simple.output_file", path=display_output_path))
 
         # Читаем XML-дерево: метаданные треков и остальные теги не теряются
         tree = parse_xspf_tree(playlist_path)
@@ -298,17 +310,17 @@ def replace_path_simple(playlist_path: str, new_path: str) -> None:
         total_tracks = len(locations)
 
         if total_tracks == 0:
-            print("[!] В плейлисте не найдено треков")
+            console.print_warning(i18n.t("analyzer.no_tracks"))
             return
 
-        print(f"\nВсего треков для обработки: {total_tracks}")
+        print("\n" + i18n.t("analyzer.total_tracks", count=total_tracks))
 
         # Нормализуем и убираем лишние слэши в конце один раз
         normalized_new_path = new_path.replace('\\', '/').rstrip('/')
         # URL-кодируем путь один раз
         encoded_base_path = urllib.parse.quote(normalized_new_path, safe='/:')
 
-        print("\nЗамена путей...")
+        print("\n" + i18n.t("analyzer.simple.replacing"))
 
         old_location_texts = []
         for i, location_elem in enumerate(locations):
@@ -326,7 +338,7 @@ def replace_path_simple(playlist_path: str, new_path: str) -> None:
             # Обновляем прогресс каждые 5 треков
             if i % sc.ANALYSIS_PROGRESS_UPDATE_INTERVAL == 0 or i == len(locations) - 1:
                 print_progress_bar(i + 1, len(locations),
-                                   prefix='Обработка:',
+                                   prefix=i18n.t('analyzer.simple.progress_prefix'),
                                    suffix=f'{i + 1}/{len(locations)}')
 
         # Сохраняем новый файл
@@ -341,12 +353,13 @@ def replace_path_simple(playlist_path: str, new_path: str) -> None:
 
             def print_replacement_examples(old_paths_list, base_path_decoded, base_path_encoded):
                 if not old_paths_list:
-                    print(f"\n[!] Нет треков для отображения примеров.")
+                    console.print_warning(i18n.t("analyzer.simple.no_examples"))
                     return
 
-                print(f"{'=' * sc.STATS_SEPARATOR_WIDTH}")
-                print(f"\nЗАМЕНЕННЫЕ ПУТИ:")
-                print(f"{'=' * sc.STATS_SEPARATOR_WIDTH}")
+                print("=" * sc.STATS_SEPARATOR_WIDTH)
+                print("\n" + console.colorize(i18n.t("analyzer.simple.replaced_paths"),
+                                              console.Style.HEADER))
+                print("=" * sc.STATS_SEPARATOR_WIDTH)
 
                 # Находим несколько примеров
                 sample_matches = old_paths_list[:min(sc.MAX_REPLACEMENT_EXAMPLES, len(old_paths_list))]
@@ -374,22 +387,24 @@ def replace_path_simple(playlist_path: str, new_path: str) -> None:
                     print(f"\n  {ex_i}. {filename_decoded}")
 
                     # Старый путь
-                    print(f"     Старый путь: {old_path_decoded}")
+                    print(i18n.t("analyzer.simple.old_path", path=old_path_decoded))
 
                     # Новый путь в плейлисте
-                    print(f"     Новый путь (в плейлисте): {new_full_path_encoded}")
+                    print(i18n.t("analyzer.simple.new_path_in_playlist",
+                                 path=new_full_path_encoded))
 
-                    print(f"     Новый путь (декодированный): {new_full_path_decoded}")
+                    print(i18n.t("analyzer.simple.new_path_decoded",
+                                 path=new_full_path_decoded))
 
             # Вывод результатов
-            print(f"\n{'=' * sc.RESULT_SEPARATOR_WIDTH}")
-            print(f"РЕЗУЛЬТАТЫ:")
-            print(f"{'=' * sc.RESULT_SEPARATOR_WIDTH}")
+            print("\n" + "=" * sc.RESULT_SEPARATOR_WIDTH)
+            print(console.colorize(i18n.t("analyzer.results"), console.Style.HEADER))
+            print("=" * sc.RESULT_SEPARATOR_WIDTH)
 
-            print(f"\n[✓] ЗАМЕНА ВЫПОЛНЕНА УСПЕШНО")
-            print(f"\nОбработано треков: {len(locations)}")
-            print(f"Новый плейлист: {display_output_path}")
-            print(f"Размер файла: {file_size:,} байт")
+            console.print_success(i18n.t("analyzer.simple.success"))
+            print("\n" + i18n.t("analyzer.simple.processed", count=len(locations)))
+            print(i18n.t("analyzer.simple.new_playlist", path=display_output_path))
+            print(i18n.t("analyzer.file_size", size=file_size))
 
             # Примеры замененных путей (первые 3)
             print_replacement_examples(
@@ -399,27 +414,28 @@ def replace_path_simple(playlist_path: str, new_path: str) -> None:
             )
 
             # Информация о кодировании
-            print(f"\nИНФОРМАЦИЯ:")
-            print(f"  • Старые пути: отображаются без file:///")
-            print(f"  • Новые пути в плейлисте: сохраняются с file:/// и URL-encoding")
-            print(f"  • Новые пути для просмотра: показываются декодированными")
+            print("\n" + i18n.t("analyzer.simple.info"))
+            print(i18n.t("analyzer.simple.info_old"))
+            print(i18n.t("analyzer.simple.info_new_saved"))
+            print(i18n.t("analyzer.simple.info_new_view"))
 
         else:
-            print(f"\n[X] ОШИБКА: Файл не был создан: {display_output_path}")  # Используем отформатированный путь
+            console.print_error(i18n.t("analyzer.simple.file_not_created",
+                                       path=display_output_path))
             stats.end_operation()
             return
 
         stats.end_operation()
 
     except FileNotFoundError as e:
-        print(f"[X] Файл не найден: {e}")
+        console.print_error(i18n.t("common.file_not_found", path=e))
         stats.end_operation()
     except PermissionError as e:
-        print(f"[X] Ошибка доступа: {e}")
-        print(f"   Убедитесь, что у вас есть права на запись.")
+        console.print_error(i18n.t("common.access_error", error=e))
+        print("   " + i18n.t("common.make_sure_write"))
         stats.end_operation()
     except Exception as e:
-        print(f"[X] Ошибка при замене путей: {e}")
+        console.print_error(i18n.t("analyzer.simple.error", error=e))
         traceback.print_exc()
         stats.end_operation()
 
@@ -429,7 +445,7 @@ def replace_path_smart(playlist_path: str, directory_path: str, not_found_path: 
     Умная замена путей до файла.
     Ищет файлы по имени в указанной директории и поддиректориях.
     """
-    stats.start_operation("Умная замена путей")
+    stats.start_operation(i18n.t("analyzer.op.smart"))
 
     try:
         directory, filename_wo_ext = get_file_path_and_filename_wo_ext(playlist_path)
@@ -448,8 +464,8 @@ def replace_path_smart(playlist_path: str, directory_path: str, not_found_path: 
         duplicates_count = 0
         replaced_count = 0
 
-        print(f"\nИспользуется папка для поиска: {directory_path}")
-        print(f"Всего треков для обработки: {stats.total_files}")
+        print("\n" + i18n.t("analyzer.smart.search_dir", path=directory_path))
+        print(i18n.t("analyzer.total_tracks", count=stats.total_files))
 
         for i, location_elem in enumerate(locations):
             file_path = location_elem.text or ''
@@ -474,7 +490,7 @@ def replace_path_smart(playlist_path: str, directory_path: str, not_found_path: 
 
             if i % sc.SMART_REPLACE_PROGRESS_UPDATE_INTERVAL == 0 or i == len(locations) - 1:
                 print_progress_bar(i + 1, len(locations),
-                                   prefix='Поиск файлов:',
+                                   prefix=i18n.t('analyzer.smart.progress_prefix'),
                                    suffix=f'{i + 1}/{len(locations)}')
 
         # Новый плейлист сохраняем только если хотя бы один путь реально заменён
@@ -487,27 +503,31 @@ def replace_path_smart(playlist_path: str, directory_path: str, not_found_path: 
         _ensure_parent_dir(not_found_path)
         with open(not_found_path, 'w', encoding='utf-8') as nf_file:
             if not_found_files:
-                nf_file.write(f"Отсутствующие файлы: {len(not_found_files)}\n\n")
+                nf_file.write(i18n.t("analyzer.smart.report_missing",
+                                     count=len(not_found_files)))
                 for nf_file_path in not_found_files:
                     nf_file.write(f"{nf_file_path}\n")
             else:
-                nf_file.write("Отсутствующих файлов не найдено!\n")
+                nf_file.write(i18n.t("analyzer.smart.report_none_missing"))
 
             if duplicates_count > 0:
-                nf_file.write(f"\nНайдено дубликатов: {duplicates_count}\n")
+                nf_file.write(i18n.t("analyzer.smart.report_duplicates",
+                                     count=duplicates_count))
                 for file_name, paths in found_files.items():
                     if len(paths) > 1:
-                        nf_file.write(f"\nФайл \"{file_name}\" найден в:\n")
+                        nf_file.write(i18n.t("analyzer.smart.report_file_found",
+                                             name=file_name))
                         for path in paths:
                             nf_file.write(f"  {path}\n")
 
         # Улучшенный вывод результатов
-        print(f"\n{'=' * sc.RESULT_SEPARATOR_WIDTH}")
-        print(f"РЕЗУЛЬТАТЫ УМНОЙ ЗАМЕНЫ")
-        print(f"{'=' * sc.RESULT_SEPARATOR_WIDTH}")
+        print("\n" + "=" * sc.RESULT_SEPARATOR_WIDTH)
+        print(console.colorize(i18n.t("analyzer.smart.results"), console.Style.HEADER))
+        print("=" * sc.RESULT_SEPARATOR_WIDTH)
 
         if not_found_files:
-            print(f"\n⚠  НЕНАЙДЕННЫЕ ФАЙЛЫ ({len(not_found_files)}):")
+            console.print_warning(i18n.t("analyzer.smart.not_found_section",
+                                         count=len(not_found_files)))
             for i, nf in enumerate(not_found_files[:sc.MAX_NOT_FOUND_FILES_TO_SHOW], 1):
                 # Извлекаем только имя файла для красоты
                 filename = os.path.basename(nf)
@@ -518,32 +538,36 @@ def replace_path_smart(playlist_path: str, directory_path: str, not_found_path: 
                     pass
                 print(f"  {i}. {filename}")
             if len(not_found_files) > sc.MAX_NOT_FOUND_FILES_TO_SHOW:
-                print(f"  ... и еще {len(not_found_files) - sc.MAX_NOT_FOUND_FILES_TO_SHOW} файлов")
+                print("  " + i18n.t(
+                    "analyzer.smart.more_files",
+                    count=len(not_found_files) - sc.MAX_NOT_FOUND_FILES_TO_SHOW,
+                ))
 
         if replaced_count == 0:
-            print("\n[!] Ни один файл не найден: пути не изменились, новый плейлист не создан.")
+            console.print_warning(i18n.t("analyzer.smart.nothing_found"))
 
-        print(f"\n💾 Результаты сохранены:")
+        print("\n" + i18n.t("analyzer.smart.results_saved"))
         if replaced_count > 0:
-            print(f"   • Новый плейлист: {output_path}")
-            print(f"   • Заменено треков: {replaced_count} из {stats.total_files}")
+            print(i18n.t("analyzer.smart.new_playlist", path=output_path))
+            print(i18n.t("analyzer.smart.replaced_count",
+                         count=replaced_count, total=stats.total_files))
         else:
-            print(f"   • Новый плейлист не создан (заменено треков: 0)")
-        print(f"   • Отчет: {not_found_path}")
-        print(f"{'=' * sc.RESULT_SEPARATOR_WIDTH}")
+            print(i18n.t("analyzer.smart.no_new_playlist"))
+        print(i18n.t("analyzer.smart.report_path", path=not_found_path))
+        print("=" * sc.RESULT_SEPARATOR_WIDTH)
 
         stats.duplicates_found = duplicates_count
         stats.end_operation()
 
     except FileNotFoundError as e:
-        print(f"[X] Файл не найден: {e}")
+        console.print_error(i18n.t("common.file_not_found", path=e))
         stats.end_operation()
     except PermissionError as e:
-        print(f"[X] Ошибка доступа: {e}")
-        print(f"   Убедитесь, что у вас есть права на чтение/запись.")
+        console.print_error(i18n.t("common.access_error", error=e))
+        print("   " + i18n.t("common.make_sure_read_write"))
         stats.end_operation()
     except Exception as e:
-        print(f"[X] Ошибка при умной замене путей: {e}")
+        console.print_error(i18n.t("analyzer.smart.error", error=e))
         traceback.print_exc()
         stats.end_operation()
 
@@ -554,7 +578,7 @@ def checkin_xspf_diff(playlist_path1: str, playlist_path2: str, diff_output_path
     Пишет текстовый отчёт и JSON-манифест рядом с ним (для create_new_file_with_diff).
     Возвращает словарь с результатом сравнения.
     """
-    stats.start_operation("Сравнение плейлистов")
+    stats.start_operation(i18n.t("analyzer.op.diff"))
     result = {"only_in_first": [], "only_in_second": [], "all_diffs": [], "common": 0}
 
     try:
@@ -562,7 +586,7 @@ def checkin_xspf_diff(playlist_path1: str, playlist_path2: str, diff_output_path
         playlist2 = read_playlist(playlist_path2)
 
         if not playlist1 or not playlist2:
-            print("[X] Ошибка при чтении плейлистов.")
+            console.print_error(i18n.t("analyzer.diff.read_error"))
             return result
 
         stats.total_files = len(playlist1) + len(playlist2)
@@ -591,27 +615,34 @@ def checkin_xspf_diff(playlist_path1: str, playlist_path2: str, diff_output_path
         playlist2_filename = get_filename(playlist_path2)
 
         with open(diff_output_path, 'w', encoding='utf-8') as diff_file:
-            diff_file.write(f"Разница между {playlist1_filename} и {playlist2_filename}:\n\n")
+            diff_file.write(i18n.t("analyzer.diff.report_title",
+                                   p1=playlist1_filename, p2=playlist2_filename))
 
             if not all_diffs:
-                diff_file.write("Плейлисты идентичны.\n")
+                diff_file.write(i18n.t("analyzer.diff.identical"))
             else:
                 if only_in_first:
-                    diff_file.write(f"Уникальные в {playlist1_filename} ({len(only_in_first)}):\n")
+                    diff_file.write(i18n.t("analyzer.diff.unique_in",
+                                           name=playlist1_filename,
+                                           count=len(only_in_first)))
                     for i, path in enumerate(only_in_first, 1):
                         diff_file.write(f"{i}. {path}\n")
                     diff_file.write("\n")
                 if only_in_second:
-                    diff_file.write(f"Уникальные в {playlist2_filename} ({len(only_in_second)}):\n")
+                    diff_file.write(i18n.t("analyzer.diff.unique_in",
+                                           name=playlist2_filename,
+                                           count=len(only_in_second)))
                     for i, path in enumerate(only_in_second, 1):
                         diff_file.write(f"{i}. {path}\n")
                     diff_file.write("\n")
 
-            diff_file.write("\n--- Статистика ---\n")
-            diff_file.write(f"Всего различий: {len(all_diffs)}\n")
-            diff_file.write(f"Уникальных в {playlist2_filename}: {len(only_in_second)}\n")
-            diff_file.write(f"Уникальных в {playlist1_filename}: {len(only_in_first)}\n")
-            diff_file.write(f"Общие треки: {common}\n")
+            diff_file.write(i18n.t("analyzer.diff.report_stats_title"))
+            diff_file.write(i18n.t("analyzer.diff.report_total_diffs", count=len(all_diffs)))
+            diff_file.write(i18n.t("analyzer.diff.report_unique_count",
+                                   name=playlist2_filename, count=len(only_in_second)))
+            diff_file.write(i18n.t("analyzer.diff.report_unique_count",
+                                   name=playlist1_filename, count=len(only_in_first)))
+            diff_file.write(i18n.t("analyzer.diff.report_common", count=common))
 
         # JSON-манифест, чтобы create_new_file_with_diff не парсил текст регулярками
         manifest_path = get_diff_manifest_path(diff_output_path)
@@ -626,47 +657,55 @@ def checkin_xspf_diff(playlist_path1: str, playlist_path2: str, diff_output_path
         with open(manifest_path, 'w', encoding='utf-8') as manifest_file:
             json.dump(manifest, manifest_file, ensure_ascii=False, indent=2)
 
-        print(f"\n{'=' * sc.RESULT_SEPARATOR_WIDTH}")
-        print(f"РЕЗУЛЬТАТЫ СРАВНЕНИЯ")
-        print(f"{'=' * sc.RESULT_SEPARATOR_WIDTH}")
+        print("\n" + "=" * sc.RESULT_SEPARATOR_WIDTH)
+        print(console.colorize(i18n.t("analyzer.diff.results"), console.Style.HEADER))
+        print("=" * sc.RESULT_SEPARATOR_WIDTH)
 
-        print(f"\nФайлы:")
-        print(f"   • {playlist1_filename}: {len(playlist1)} треков")
-        print(f"   • {playlist2_filename}: {len(playlist2)} треков")
+        print("\n" + i18n.t("analyzer.diff.files"))
+        print(i18n.t("analyzer.diff.file_tracks", name=playlist1_filename,
+                     count=len(playlist1)))
+        print(i18n.t("analyzer.diff.file_tracks", name=playlist2_filename,
+                     count=len(playlist2)))
 
-        print(f"\nСтатистика по плейлистам:")
-        print(f"   • Общие треки: {common}")
-        print(f"   • Уникальные в {playlist1_filename}: {len(only_in_first)}")
-        print(f"   • Уникальные в {playlist2_filename}: {len(only_in_second)}")
-        print(f"   • Всего различий: {len(all_diffs)}")
+        print("\n" + i18n.t("analyzer.diff.stats_title"))
+        print(i18n.t("analyzer.diff.common_tracks", count=common))
+        print(i18n.t("analyzer.diff.unique_tracks", name=playlist1_filename,
+                     count=len(only_in_first)))
+        print(i18n.t("analyzer.diff.unique_tracks", name=playlist2_filename,
+                     count=len(only_in_second)))
+        print(i18n.t("analyzer.diff.total_diffs", count=len(all_diffs)))
 
         if only_in_first:
-            print(f"\nУникальные в {playlist1_filename}:")
+            print("\n" + i18n.t("analyzer.diff.unique_in_heading",
+                               name=playlist1_filename))
             for i, path in enumerate(only_in_first[:5], 1):
                 print(f"   {i}. {os.path.basename(path)}")
             if len(only_in_first) > 5:
-                print(f"   ... и еще {len(only_in_first) - 5} треков")
+                print(i18n.t("analyzer.diff.more_tracks",
+                             count=len(only_in_first) - 5))
 
         if only_in_second:
-            print(f"\nУникальные в {playlist2_filename}:")
+            print("\n" + i18n.t("analyzer.diff.unique_in_heading",
+                               name=playlist2_filename))
             for i, path in enumerate(only_in_second[:5], 1):
                 print(f"   {i}. {os.path.basename(path)}")
             if len(only_in_second) > 5:
-                print(f"   ... и еще {len(only_in_second) - 5} треков")
+                print(i18n.t("analyzer.diff.more_tracks",
+                             count=len(only_in_second) - 5))
 
-        print(f"\nОтчет сохранен в: {diff_output_path}")
-        print(f"Манифест различий: {manifest_path}")
-        print(f"{'=' * sc.RESULT_SEPARATOR_WIDTH}")
+        print("\n" + i18n.t("analyzer.diff.report_saved", path=diff_output_path))
+        print(i18n.t("analyzer.diff.manifest_saved", path=manifest_path))
+        print("=" * sc.RESULT_SEPARATOR_WIDTH)
         return result
 
     except FileNotFoundError as e:
-        print(f"[X] Файл не найден: {e}")
+        console.print_error(i18n.t("common.file_not_found", path=e))
         return result
     except PermissionError as e:
-        print(f"[X] Ошибка доступа: {e}")
+        console.print_error(i18n.t("common.access_error", error=e))
         return result
     except Exception as e:
-        print(f"[X] Ошибка: {e}")
+        console.print_error(i18n.t("analyzer.diff.error", error=e))
         traceback.print_exc()
         return result
     finally:
@@ -678,23 +717,24 @@ def create_new_file_with_diff(diff_file_path: str, output_playlist_path: str) ->
     Создание нового XSPF файла с треками из различий.
     Читает JSON-манифест, созданный checkin_xspf_diff рядом с текстовым отчётом.
     """
-    stats.start_operation("Создание плейлиста из различий")
+    stats.start_operation(i18n.t("analyzer.op.from_diff"))
 
     try:
         manifest_path = _find_latest_diff_manifest(diff_file_path)
         if manifest_path is None:
             if not os.path.exists(diff_file_path):
-                print(f"[X] Файл не найден: {diff_file_path}")
+                console.print_error(i18n.t("common.file_not_found", path=diff_file_path))
             else:
-                print(f"[X] Манифест различий не найден: {get_diff_manifest_path(diff_file_path)}")
-            print(f"   Сначала выполните пункт 4 (сравнение плейлистов).")
+                console.print_error(i18n.t("analyzer.from_diff.manifest_not_found",
+                                           path=get_diff_manifest_path(diff_file_path)))
+            print("   " + i18n.t("analyzer.from_diff.run_diff_first"))
             return
 
         try:
             with open(manifest_path, 'r', encoding='utf-8') as manifest_file:
                 manifest = json.load(manifest_file)
         except (OSError, json.JSONDecodeError) as e:
-            print(f"[X] Не удалось прочитать манифест различий: {e}")
+            console.print_error(i18n.t("analyzer.from_diff.manifest_read_error", error=e))
             return
 
         file_paths = [
@@ -704,11 +744,12 @@ def create_new_file_with_diff(diff_file_path: str, output_playlist_path: str) ->
         stats.total_files = len(file_paths)
 
         if not file_paths:
-            print(f"[!]  В файле различий не найдено путей к файлам.")
-            print(f"   Плейлисты идентичны или различия не найдены: {manifest_path}")
+            console.print_warning(i18n.t("analyzer.from_diff.no_paths"))
+            print("   " + i18n.t("analyzer.from_diff.identical_or_empty",
+                                 path=manifest_path))
             return
 
-        print(f"Создание плейлиста из {len(file_paths)} треков...")
+        print(i18n.t("analyzer.from_diff.creating", count=len(file_paths)))
 
         output_playlist_path = get_unique_path(output_playlist_path)
         _ensure_parent_dir(output_playlist_path)
@@ -720,7 +761,7 @@ def create_new_file_with_diff(diff_file_path: str, output_playlist_path: str) ->
 
                 if i % 10 == 0 or i == len(file_paths) - 1:
                     print_progress_bar(i + 1, len(file_paths),
-                                       prefix='Создание плейлиста:',
+                                       prefix=i18n.t('analyzer.from_diff.progress_prefix'),
                                        suffix=f'{i + 1}/{len(file_paths)}')
 
             write_xspf_footer(xspf_file, len(file_paths))
@@ -728,31 +769,33 @@ def create_new_file_with_diff(diff_file_path: str, output_playlist_path: str) ->
         if os.path.exists(output_playlist_path):
             file_size = os.path.getsize(output_playlist_path)
 
-            print(f"\n{'=' * sc.RESULT_SEPARATOR_WIDTH}")
-            print(f"✅ ПЛЕЙЛИСТ УСПЕШНО СОЗДАН")
-            print(f"{'=' * sc.RESULT_SEPARATOR_WIDTH}")
+            print("\n" + "=" * sc.RESULT_SEPARATOR_WIDTH)
+            console.print_success(i18n.t("analyzer.from_diff.success"))
+            print("=" * sc.RESULT_SEPARATOR_WIDTH)
 
-            print(f"\n📊 СТАТИСТИКА:")
-            print(f"   • Создано треков: {len(file_paths)}")
-            print(f"   • Размер файла: {file_size:,} байт")
-            print(f"   • Путь к файлу: {output_playlist_path}")
+            print("\n" + i18n.t("analyzer.from_diff.stats"))
+            print(i18n.t("analyzer.from_diff.tracks_created", count=len(file_paths)))
+            print(i18n.t("analyzer.file_size", size=file_size))
+            print(i18n.t("analyzer.from_diff.file_path", path=output_playlist_path))
 
-            print(f"\n📋 ПЕРВЫЕ ТРЕКИ:")
+            print("\n" + i18n.t("analyzer.from_diff.first_tracks"))
             for i, path in enumerate(file_paths[:sc.NUMBER_OF_TRACKS_TO_SHOW], 1):
                 print(f"   {i}. {os.path.basename(path)}")
 
             if len(file_paths) > sc.NUMBER_OF_TRACKS_TO_SHOW:
-                print(f"   ... и еще {len(file_paths) - sc.NUMBER_OF_TRACKS_TO_SHOW} треков")
+                print(i18n.t("analyzer.from_diff.more_tracks",
+                             count=len(file_paths) - sc.NUMBER_OF_TRACKS_TO_SHOW))
 
-            print(f"\n{'=' * sc.RESULT_SEPARATOR_WIDTH}")
+            print("\n" + "=" * sc.RESULT_SEPARATOR_WIDTH)
         else:
-            print(f"\n[X] ОШИБКА: Файл не был создан: {output_playlist_path}")
+            console.print_error(i18n.t("analyzer.from_diff.file_not_created",
+                                       path=output_playlist_path))
 
     except PermissionError as e:
-        print(f"[X] Ошибка доступа: {e}")
-        print(f"   Убедитесь, что у вас есть права на запись в директорию.")
+        console.print_error(i18n.t("common.access_error", error=e))
+        print("   " + i18n.t("common.make_sure_write_dir"))
     except Exception as e:
-        print(f"[X] Ошибка при создании плейлиста из разницы: {e}")
+        console.print_error(i18n.t("analyzer.from_diff.error", error=e))
         traceback.print_exc()
     finally:
         # Всегда завершаем операцию
@@ -764,14 +807,14 @@ def merge_playlists(playlist_path1: str, playlist_path2: str, output_playlist_pa
     Объединяет два XSPF-плейлиста в один, исключая дубликаты по тегу <location>.
     Порядок треков сохраняется: сначала уникальные из первого плейлиста, затем из второго.
     """
-    stats.start_operation("Объединение плейлистов")
+    stats.start_operation(i18n.t("analyzer.op.merge"))
 
     try:
         playlist1_paths = read_playlist(playlist_path1)
         playlist2_paths = read_playlist(playlist_path2)
 
         if not playlist1_paths and not playlist2_paths:
-            print("[X] Оба плейлиста пусты или не содержат треков.")
+            console.print_error(i18n.t("analyzer.merge.empty"))
             return
 
         stats.total_files = len(playlist1_paths) + len(playlist2_paths)
@@ -794,32 +837,34 @@ def merge_playlists(playlist_path1: str, playlist_path2: str, output_playlist_pa
 
             write_xspf_footer(output_file, len(unique_locations_list))
 
-        print(f"\n{'=' * sc.RESULT_SEPARATOR_WIDTH}")
-        print(f"РЕЗУЛЬТАТЫ ОБЪЕДИНЕНИЯ")
-        print(f"{'=' * sc.RESULT_SEPARATOR_WIDTH}")
+        print("\n" + "=" * sc.RESULT_SEPARATOR_WIDTH)
+        print(console.colorize(i18n.t("analyzer.merge.results"), console.Style.HEADER))
+        print("=" * sc.RESULT_SEPARATOR_WIDTH)
 
-        print(f"\nФайлы:")
-        print(f"   • {get_filename(playlist_path1)}: {len(playlist1_paths)} треков")
-        print(f"   • {get_filename(playlist_path2)}: {len(playlist2_paths)} треков")
-        print(f"   • Объединённый плейлист: {len(unique_locations_list)} треков (уникальных)")
+        print("\n" + i18n.t("analyzer.merge.files"))
+        print(i18n.t("analyzer.diff.file_tracks", name=get_filename(playlist_path1),
+                     count=len(playlist1_paths)))
+        print(i18n.t("analyzer.diff.file_tracks", name=get_filename(playlist_path2),
+                     count=len(playlist2_paths)))
+        print(i18n.t("analyzer.merge.merged_playlist", count=len(unique_locations_list)))
 
-        print(f"\n💾 Результаты сохранены:")
+        print("\n" + i18n.t("analyzer.merge.results_saved"))
         file_size = os.path.getsize(output_playlist_path) if os.path.exists(output_playlist_path) else 0
-        print(f"   • Новый плейлист: {output_playlist_path}")
-        print(f"   • Размер файла: {file_size:,} байт")
+        print(i18n.t("analyzer.merge.new_playlist", path=output_playlist_path))
+        print(i18n.t("analyzer.file_size", size=file_size))
 
-        print(f"{'=' * sc.RESULT_SEPARATOR_WIDTH}")
+        print("=" * sc.RESULT_SEPARATOR_WIDTH)
 
         stats.found_files = len(unique_locations_list)
         stats.duplicates_found = duplicates_count
 
     except FileNotFoundError as e:
-        print(f"[X] Файл не найден: {e}")
+        console.print_error(i18n.t("common.file_not_found", path=e))
     except PermissionError as e:
-        print(f"[X] Ошибка доступа: {e}")
-        print(f"   Убедитесь, что у вас есть права на запись в директорию.")
+        console.print_error(i18n.t("common.access_error", error=e))
+        print("   " + i18n.t("common.make_sure_write_dir"))
     except Exception as e:
-        print(f"[X] Ошибка при объединении плейлистов: {e}")
+        console.print_error(i18n.t("analyzer.merge.error", error=e))
         traceback.print_exc()
     finally:
         stats.end_operation()

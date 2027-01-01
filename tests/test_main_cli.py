@@ -98,5 +98,6 @@ def test_main_with_missing_cli_playlist_reports_error(tmp_path, monkeypatch):
     result = main_module.main([str(valid), str(missing)])
 
     assert result is None
-    assert any("не найден" in message and "missing.xspf" in message
+    assert any(("не найден" in message or "not found" in message)
+               and "missing.xspf" in message
                for message, _ in messages)

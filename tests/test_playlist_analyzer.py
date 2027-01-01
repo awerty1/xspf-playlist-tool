@@ -613,7 +613,7 @@ def test_create_new_file_with_diff_no_paths(tmp_path, mock_config_paths, capsys)
     create_new_file_with_diff(str(diff_file), str(output_playlist))
 
     captured = capsys.readouterr()
-    assert "[!]  В файле различий не найдено путей к файлам." in captured.out
+    assert "[!] В файле различий не найдено путей к файлам." in captured.out
     # Плейлист не должен создаться
     assert not output_playlist.exists()
 

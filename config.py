@@ -69,12 +69,14 @@ def get_merged_playlist_path() -> str:
     return get_config_value(sc.SECTION_FILES, sc.PARAM_MERGED_PLAYLIST)
 
 
+def get_display_path(section: str, option: str) -> str:
+    """Получить путь только для отображения в консоли (с учётом use_relative_paths)."""
+    return config_manager.get_display_path(section, option)
+
+
 def update_paths_from_config() -> bool:
     """Перезагружает config.ini и заново создаёт рабочие директории."""
     if not config_manager.load_config():
         return False
     config_manager.create_directories()
     return True
-
-
-config_manager.create_directories()

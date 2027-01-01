@@ -11,7 +11,9 @@
 и объединение плейлистов.
 
 - **Без runtime-зависимостей** — только стандартная библиотека Python.
-- **Интерактивное меню** в консоли (пункты `0`–`9`, сообщения на русском).
+- **Интерактивное меню и неинтерактивный CLI** (пункты `0`–`9` и подкоманды для скриптов).
+- **Интерфейс на английском и русском** — по умолчанию английский; переключение через
+  `--lang ru` или `language = ru` в `config.ini`.
 - **Безопасно по умолчанию** — существующие отчёты и плейлисты не перезаписываются.
 
 ![Демо XSPF Playlist Tool](docs/screenshot.svg)
@@ -47,14 +49,19 @@ python main.py examples/playlist_demo.xspf
 
 ### Готовый exe для Windows
 
-Скачайте `XSPF_Playlist_Tool.exe` из [GitHub Releases](https://github.com/awerty1/xspf-playlist-tool/releases)
-и запустите с путём к плейлисту (или перетащите `.xspf`-файл на exe):
+Скачайте `XSPF_Playlist_Tool-windows.zip` (или отдельный `XSPF_Playlist_Tool.exe`) из
+[GitHub Releases](https://github.com/awerty1/xspf-playlist-tool/releases) и запустите с путём
+к плейлисту (или перетащите `.xspf`-файл на exe):
 
 ```powershell
 .\XSPF_Playlist_Tool.exe path\to\playlist.xspf
 ```
 
+В zip-архив входят exe, `README.md`, `README.ru.md`, `LICENSE` и `config_example.ini`.
+
 ## Запуск из консоли
+
+### Интерактивное меню
 
 ```bash
 python main.py
@@ -67,6 +74,22 @@ python main.py path/to/playlist1.xspf path/to/playlist2.xspf
 - Пути к плейлистам работают даже без `config.ini` — значения по умолчанию используются
   в памяти на этот запуск.
 - В Windows перетаскивание `.xspf` на `XSPF_Playlist_Tool.exe` передаёт путь аргументом.
+
+### Неинтерактивные команды
+
+```bash
+python main.py analyze playlist.xspf [--report report.txt]
+python main.py replace-simple playlist.xspf new/base/folder [--output-dir DIR]
+python main.py replace-smart playlist.xspf music/folder [--not-found report.txt] [--output-dir DIR]
+python main.py diff playlist1.xspf playlist2.xspf [--report xspf_diff.txt]
+python main.py from-diff [--diff-file xspf_diff.txt] [--output diff_playlist.xspf]
+python main.py merge playlist1.xspf playlist2.xspf [--output merged.xspf]
+```
+
+Глобальные опции: `--lang {en,ru}` (язык интерфейса на запуск), `--no-color`, `--version`,
+`-h/--help`. В CLI-режиме нет вопросов, очистки экрана и задержки при выходе. Цвета
+отключаются автоматически, если вывод не TTY или задан `NO_COLOR`. Ошибки идут в `stderr`.
+Коды возврата: `0` успех, `1` ошибка операции, `2` неверные аргументы или нет входного файла.
 
 ## Меню
 
@@ -118,10 +141,14 @@ Windows. Основные параметры:
 - `[PATHS]` — `first_playlist`, `second_playlist`, `diff_playlist`, `new_path`,
   `directory_path`.
 - `[DIRECTORIES]` и `[FILES]` — куда сохранять отредактированные плейлисты и отчёты.
-- `[SETTINGS]` — `auto_create_dirs`, `use_relative_paths`, `show_debug_info`.
+- `[SETTINGS]` — `language` (`en` или `ru`, по умолчанию `en`), `auto_create_dirs`,
+  `use_relative_paths`, `show_debug_info`.
 
 Пути к плейлистам, переданные аргументами командной строки, действуют только на текущий
-сеанс и не сохраняются в `config.ini`.
+сеанс и не сохраняются в `config.ini`. `use_relative_paths` меняет только *отображение*
+путей: операции всегда работают с нормализованными абсолютными путями, а пути вне папки
+программы остаются абсолютными даже в относительном режиме. Язык переключается в редакторе
+конфигурации (пункт `8`) или на запуск флагом `--lang ru`.
 
 ## Разработка
 
@@ -143,19 +170,22 @@ pip install pyinstaller
 pyinstaller --clean --noconfirm main.spec
 ```
 
-Пуш тега вида `v1.0.0` запускает workflow `Release`: он собирает exe на Windows, прогоняет
-smoke-тест, загружает его артефактом и прикрепляет к GitHub Release.
+Пуш тега вида `v1.1.0` запускает workflow `Release`: он собирает exe на Windows, прогоняет
+smoke-тест, пакует exe вместе с документацией и `config_example.ini` в zip-архив, загружает
+артефакты и прикрепляет их к GitHub Release.
 
 ## Структура проекта
 
 ```text
-main.py                # Точка входа и цикл интерактивного меню
-ui.py                  # Вывод в консоль, цвета, меню и ввод
+main.py                # Точка входа, CLI-подкоманды и цикл интерактивного меню
+ui.py                  # Вывод в консоль: меню, таблицы, ввод
+console.py             # Общие цвета, ASCII-маркеры, отключение цветов вне TTY/при NO_COLOR
+i18n.py                # Локализация English/Russian и функция t()
 playlist_analyzer.py   # Основные операции: анализ, замена, diff, merge
 utils.py               # XSPF-хелперы, работа с путями, поиск файлов, статистика
 config_manager.py      # Работа с config.ini и нормализация путей
 config.py              # Геттеры путей из конфига
-styling_constants.py   # Константы и сообщения интерфейса
+styling_constants.py   # Константы интерфейса и версия приложения
 tests/                 # pytest-тесты (tmp_path, реальные файлы не трогают)
 examples/              # Демо-плейлист, заглушки музыки и сценарий
 docs/                  # Изображения для README

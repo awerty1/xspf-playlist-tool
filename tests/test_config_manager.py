@@ -40,10 +40,33 @@ def test_init_default_config_in_memory_does_not_create_file(tmp_path):
 
 
 def test_relative_mode_respected(tmp_path):
-    """В режиме относительных путей значение возвращается как есть."""
+    """Относительный режим влияет только на отображение, операции получают абсолютный путь."""
     cm = ConfigManager(config_path=str(tmp_path / "config.ini"))
     cm.config.read_dict({
         "PATHS": {"first_playlist": "playlists/list.xspf"},
         "SETTINGS": {"use_relative_paths": "yes"},
     })
-    assert cm.get_path("PATHS", "first_playlist") == "playlists/list.xspf"
+    expected = (Path(cm.exe_dir) / "playlists" / "list.xspf").as_posix()
+    assert cm.get_path("PATHS", "first_playlist") == expected
+    assert cm.get_display_path("PATHS", "first_playlist") == "playlists/list.xspf"
+
+
+def test_relative_display_keeps_external_paths_absolute(tmp_path):
+    """Внешние пути (вне папки программы) остаются абсолютными даже в относительном режиме."""
+    cm = ConfigManager(config_path=str(tmp_path / "config.ini"))
+    external = tmp_path / "external" / "movie.mkv"
+    cm.config.read_dict({
+        "PATHS": {"new_path": external.as_posix()},
+        "SETTINGS": {"use_relative_paths": "yes"},
+    })
+    assert cm.get_display_path("PATHS", "new_path") == external.as_posix()
+
+
+def test_get_language_defaults_to_english(tmp_path):
+    """Без ключа language и при некорректном значении используется английский."""
+    cm = ConfigManager(config_path=str(tmp_path / "config.ini"))
+    assert cm.get_language() == "en"
+    cm.config.read_dict({"SETTINGS": {"language": "xx"}})
+    assert cm.get_language() == "en"
+    cm.config.read_dict({"SETTINGS": {"language": "ru"}})
+    assert cm.get_language() == "ru"
