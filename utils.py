@@ -168,12 +168,11 @@ class Statistics:
 
             if self.total_files >= 0:
                 print(f"Всего треков: {self.total_files}")
-            if self.broken_links >= 0:
-                percentage = (self.broken_links / self.total_files * 100) if self.total_files > 0 else 0
-                print(f"Сломанных ссылок: {self.broken_links} ({percentage:.1f}%)")
-            if self.working_links >= 0:
-                percentage = (self.working_links / self.total_files * 100) if self.total_files > 0 else 0
-                print(f"Рабочих ссылок: {self.working_links} ({percentage:.1f}%)")
+            if self.broken_links > 0 or self.working_links > 0:
+                broken_pct = (self.broken_links / self.total_files * 100) if self.total_files > 0 else 0
+                working_pct = (self.working_links / self.total_files * 100) if self.total_files > 0 else 0
+                print(f"Сломанных ссылок: {self.broken_links} ({broken_pct:.1f}%)")
+                print(f"Рабочих ссылок: {self.working_links} ({working_pct:.1f}%)")
             if self.not_found_files > 0:
                 percentage = (self.not_found_files / self.total_files * 100) if self.total_files > 0 else 0
                 print(f"Ненайденных файлов: {self.not_found_files} ({percentage:.1f}%)")

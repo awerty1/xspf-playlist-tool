@@ -3,10 +3,33 @@
 """
 
 import ctypes
+import os
+import sys
+import time
+import traceback
 
-from playlist_analyzer import *
 import styling_constants as sc
 import ui
+from config import (
+    get_diff_playlist_path,
+    get_directory_path,
+    get_first_playlist_path,
+    get_merged_playlist_path,
+    get_new_path,
+    get_not_found_path,
+    get_second_playlist_path,
+    get_xspf_diff_path,
+    update_paths_from_config,
+)
+from config_manager import config_manager
+from playlist_analyzer import (
+    analyze_playlist,
+    checkin_xspf_diff,
+    create_new_file_with_diff,
+    merge_playlists,
+    replace_path_simple,
+    replace_path_smart,
+)
 
 
 def main() -> None:
@@ -112,9 +135,9 @@ def main() -> None:
                 else:
                     ui.show_message("Один или оба файла плейлистов не найдены.", "error")
                     if not os.path.exists(first_playlist_path):
-                        print(f"  • {first_playlist_path}")
+                        ui.print_simple(f"  • {first_playlist_path}")
                     if not os.path.exists(second_playlist_path):
-                        print(f"  • {second_playlist_path}")
+                        ui.print_simple(f"  • {second_playlist_path}")
 
             elif choice == 7:
                 ui.show_operation_header("Обновление настроек",
@@ -134,7 +157,7 @@ def main() -> None:
 
             elif choice == 9:
                 ui.show_operation_header("Завершение работы", "Выход из программы")
-                ui.goodbye_msg(get_goodbye_msg())
+                ui.goodbye_msg(sc.GOODBYE_MESSAGE)
 
                 ui.print_empty_line()
                 ui.print_simple(ui.color_text(f"Программа завершится через {sc.EXIT_COUNTDOWN_SECONDS} секунды...",
@@ -163,6 +186,14 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    # Гарантируем UTF-8 для stdout/stderr (важно для exe и перенаправленного вывода в Windows)
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, 'reconfigure'):
+            try:
+                _stream.reconfigure(encoding='utf-8', errors='replace')
+            except (OSError, ValueError):
+                pass
+
     # Проверяем, поддерживает ли терминал цвета
     try:
         # Для Windows

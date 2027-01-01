@@ -107,5 +107,5 @@ PARAM_PLAYLISTS_DIR = 'playlists'
 PARAM_PLAYLISTS_EDITED_DIR = 'playlists_edited'
 PARAM_BROKEN_LINKS_DIR = 'broken_links'
 
-# Параметры в секции SETTINGS
-PARAM_GOODBYE_MSG = 'goodbye_msg'
+# Прощальное сообщение при выходе (раньше хранилось в config.ini)
+GOODBYE_MESSAGE = 'Вы успешно вышли из программы. Хорошего вам дня!'

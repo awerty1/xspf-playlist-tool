@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import pytest
@@ -11,6 +12,7 @@ from playlist_analyzer import (
     replace_path_smart,
     checkin_xspf_diff,
     create_new_file_with_diff,
+    merge_playlists,
     stats as global_stats,
 )
 
@@ -40,15 +42,9 @@ def mock_config_paths(monkeypatch, tmp_path):
     for p in paths.values():
         p.parent.mkdir(parents=True, exist_ok=True)
 
-    # Подменяем функции в playlist_analyzer (там где они используются)
+    # Подменяем функции, которые playlist_analyzer импортирует из config
     monkeypatch.setattr('playlist_analyzer.get_saved_file_path', lambda: str(paths['saved_file']))
     monkeypatch.setattr('playlist_analyzer.get_playlists_edited_dir', lambda: str(paths['playlists_edited_dir']))
-    monkeypatch.setattr('playlist_analyzer.get_xspf_diff_path', lambda: str(paths['xspf_diff']))
-    monkeypatch.setattr('playlist_analyzer.get_not_found_path', lambda: str(paths['not_found']))
-
-    # Также подменяем другие возможные функции, если используются напрямую в playlist_analyzer
-    monkeypatch.setattr('playlist_analyzer.get_playlists_dir', lambda: str(tmp_path / "playlists"))
-    monkeypatch.setattr('playlist_analyzer.get_broken_links_dir', lambda: str(tmp_path / "broken_links"))
     return paths
 
 
@@ -366,6 +362,26 @@ def test_replace_path_smart_success(sample_playlist_file, mock_config_paths, cap
     assert found_files_check == 2, f"Expected 2 replaced paths, found {found_files_check}."  # Two paths were replaced correctly
 
 
+def test_replace_path_smart_nothing_found_does_not_create_playlist(
+        sample_playlist_file, mock_config_paths, capsys, monkeypatch, tmp_path):
+    """Если не найден ни один файл, новый (по сути неизменённый) плейлист не создаётся."""
+    search_root = tmp_path / "empty_music"
+    search_root.mkdir()
+    monkeypatch.setattr('playlist_analyzer.find_file_in_directory', lambda filename, directory: [])
+
+    not_found_path = mock_config_paths['not_found']
+    replace_path_smart(str(sample_playlist_file), str(search_root), str(not_found_path))
+
+    captured = capsys.readouterr()
+    assert "Ни один файл не найден" in captured.out
+    assert "Новый плейлист не создан" in captured.out
+
+    edited_dir = mock_config_paths['playlists_edited_dir']
+    assert not list(edited_dir.glob("*_smedited.xspf"))
+    report = not_found_path.read_text(encoding='utf-8')
+    assert "Отсутствующие файлы: 3" in report
+
+
 def test_replace_path_smart_with_duplicates(sample_playlist_file, mock_config_paths, capsys, monkeypatch, tmp_path):
     """Проверяет обработку дубликатов при умной замене."""
     search_root = tmp_path / "duplib"
@@ -466,26 +482,15 @@ def test_checkin_xspf_diff_identical(tmp_path, mock_config_paths, capsys):
 # ---- Тесты для create_new_file_with_diff ----
 
 def test_create_new_file_with_diff_success(tmp_path, mock_config_paths, capsys, monkeypatch):
-    """Проверяет создание плейлиста из файла различий."""
-    # Создаём diff-файл в формате, который генерирует checkin_xspf_diff
-    diff_content = """Разница между pl1.xspf и pl2.xspf:
-
-1. file:///C:/music/song3.mp3
-2. file:///C:/music/song4.flac
-
---- Статистика ---
-Всего различий: 2
-Уникальных в pl2.xspf: 2
-Уникальных в pl1.xspf: 0
-Общие треки: 1
-"""
+    """Проверяет создание плейлиста из JSON-манифеста различий."""
     diff_file = mock_config_paths['xspf_diff']
-    diff_file.write_text(diff_content, encoding='utf-8')
+    manifest_file = diff_file.with_suffix('.json')
+    manifest_file.write_text(json.dumps({
+        "all_diffs": ["C:/music/song3.mp3", "C:/music/my song.flac"]
+    }, ensure_ascii=False), encoding='utf-8')
 
     output_playlist = tmp_path / "new_playlist.xspf"
 
-    # Подменяем write_xspf_header/track/footer, чтобы проверить вызовы (опционально)
-    # Можно просто проверить, что файл создан и содержит ожидаемые location
     create_new_file_with_diff(str(diff_file), str(output_playlist))
 
     # Проверяем вывод
@@ -496,18 +501,32 @@ def test_create_new_file_with_diff_success(tmp_path, mock_config_paths, capsys, 
     # Проверяем созданный плейлист
     assert output_playlist.exists()
     content = output_playlist.read_text(encoding='utf-8')
-    # Должны быть два трека с location
     locations = re.findall(r'<location>(.*?)</location>', content, re.IGNORECASE)
     assert len(locations) == 2
     assert any('song3.mp3' in loc for loc in locations)
-    assert any('song4.flac' in loc for loc in locations)
+    # Пробел в имени файла должен быть URL-кодирован
+    assert any(loc.endswith('/my%20song.flac') for loc in locations)
+
+
+def test_create_new_file_with_diff_requires_manifest(tmp_path, mock_config_paths, capsys):
+    """Без JSON-манифеста плейлист не создаётся, даже если текстовый отчёт есть."""
+    diff_file = mock_config_paths['xspf_diff']
+    diff_file.write_text("1. C:/music/song3.mp3\n", encoding='utf-8')
+
+    output_playlist = tmp_path / "new_playlist.xspf"
+    create_new_file_with_diff(str(diff_file), str(output_playlist))
+
+    captured = capsys.readouterr()
+    assert "Манифест различий не найден" in captured.out
+    assert not output_playlist.exists()
 
 
 def test_create_new_file_with_diff_no_paths(tmp_path, mock_config_paths, capsys):
-    """Проверяет обработку diff-файла без путей."""
-    diff_content = "Разница между pl1.xspf и pl2.xspf:\n\n--- Статистика ---\nВсего различий: 0\n"
+    """Проверяет обработку манифеста без путей."""
     diff_file = mock_config_paths['xspf_diff']
-    diff_file.write_text(diff_content, encoding='utf-8')
+    diff_file.with_suffix('.json').write_text(
+        json.dumps({"all_diffs": []}), encoding='utf-8'
+    )
 
     output_playlist = tmp_path / "new_playlist.xspf"
 
@@ -524,3 +543,128 @@ def test_create_new_file_with_diff_file_not_found(tmp_path, capsys):
     create_new_file_with_diff("nonexistent.txt", str(tmp_path / "out.xspf"))
     captured = capsys.readouterr()
     assert "[X] Файл не найден: nonexistent.txt" in captured.out
+
+
+# ---- Тесты для merge_playlists и нормализации путей ----
+
+def _write_playlist(path: Path, locations) -> None:
+    """Вспомогательная функция: пишет минимальный XSPF с заданными location."""
+    tracks = "".join(f"    <track><location>{loc}</location></track>\n" for loc in locations)
+    path.write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<playlist xmlns="http://xspf.org/ns/0/" version="1">\n'
+        '  <trackList>\n' + tracks + '  </trackList>\n</playlist>\n',
+        encoding='utf-8',
+    )
+
+
+def test_merge_playlists_preserves_order_and_deduplicates(tmp_path, capsys, monkeypatch):
+    """Порядок треков детерминирован, дубликаты (в т.ч. с разным кодированием) убираются."""
+    playlist1 = tmp_path / "p1.xspf"
+    playlist2 = tmp_path / "p2.xspf"
+    output = tmp_path / "merged.xspf"
+
+    _write_playlist(playlist1, [
+        "file:///C:/music/a.mp3",
+        "file:///C:/music/b%20c.mp3",
+    ])
+    _write_playlist(playlist2, [
+        "file:///C:/music/b c.mp3",   # тот же трек, что b%20c.mp3
+        "file:///C:/music/d.mp3",
+        "file:///C:/music/a.mp3",     # дубликат из первого плейлиста
+    ])
+
+    merge_playlists(str(playlist1), str(playlist2), str(output))
+
+    captured = capsys.readouterr()
+    assert "Найдено дубликатов: 2" in captured.out
+    assert "Найденных файлов: 3" in captured.out
+
+    content = output.read_text(encoding='utf-8')
+    locations = re.findall(r'<location>(.*?)</location>', content, re.IGNORECASE)
+    assert locations == [
+        "file:///C:/music/a.mp3",
+        "file:///C:/music/b%20c.mp3",
+        "file:///C:/music/d.mp3",
+    ]
+
+
+def test_checkin_xspf_diff_normalizes_paths(tmp_path, mock_config_paths, capsys):
+    """Разное URL-кодирование и HTML-сущности не считаются различиями."""
+    playlist1 = tmp_path / "p1.xspf"
+    playlist2 = tmp_path / "p2.xspf"
+    _write_playlist(playlist1, [
+        "file:///C:/music/song%201.mp3",
+        "file:///C:/music/it&#39;s.mp3",
+    ])
+    _write_playlist(playlist2, [
+        "file:///C:/music/song 1.mp3",
+        "file:///C:/music/it's.mp3",
+    ])
+
+    diff_output = mock_config_paths['xspf_diff']
+    result = checkin_xspf_diff(str(playlist1), str(playlist2), str(diff_output))
+
+    assert result["all_diffs"] == []
+    assert result["common"] == 2
+    report = diff_output.read_text(encoding='utf-8')
+    assert "Плейлисты идентичны." in report
+    assert "Всего различий: 0" in report
+
+
+def test_checkin_xspf_diff_writes_manifest_and_creates_playlist(tmp_path, mock_config_paths, capsys):
+    """diff пишет JSON-манифест, а create_new_file_with_diff строит по нему плейлист."""
+    playlist1 = tmp_path / "p1.xspf"
+    playlist2 = tmp_path / "p2.xspf"
+    _write_playlist(playlist1, [
+        "file:///C:/music/song1.mp3",
+        "file:///C:/music/common.mp3",
+    ])
+    _write_playlist(playlist2, [
+        "file:///C:/music/common.mp3",
+        "file:///C:/music/my song3.mp3",
+    ])
+
+    diff_output = mock_config_paths['xspf_diff']
+    result = checkin_xspf_diff(str(playlist1), str(playlist2), str(diff_output))
+
+    assert result["only_in_first"] == ["C:/music/song1.mp3"]
+    assert result["only_in_second"] == ["C:/music/my song3.mp3"]
+    assert result["all_diffs"] == ["C:/music/song1.mp3", "C:/music/my song3.mp3"]
+
+    manifest_path = diff_output.with_suffix('.json')
+    assert manifest_path.exists()
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+    assert manifest["all_diffs"] == result["all_diffs"]
+
+    output_playlist = tmp_path / "diff_playlist.xspf"
+    create_new_file_with_diff(str(diff_output), str(output_playlist))
+
+    assert output_playlist.exists()
+    content = output_playlist.read_text(encoding='utf-8')
+    locations = re.findall(r'<location>(.*?)</location>', content, re.IGNORECASE)
+    assert locations == [
+        "file:///C:/music/song1.mp3",
+        "file:///C:/music/my%20song3.mp3",
+    ]
+
+
+def test_replace_path_simple_encodes_special_characters(tmp_path, mock_config_paths, capsys, monkeypatch):
+    """Простые замены корректно кодируют пробелы и HTML-сущности в именах файлов."""
+    playlist = tmp_path / "p.xspf"
+    _write_playlist(playlist, [
+        "file:///C:/music/another%20exists.mp3",
+        "file:///C:/music/it&#39;s.flac",
+    ])
+    monkeypatch.setattr('os.path.exists', lambda p: True)
+
+    replace_path_simple(str(playlist), "D:\\New Music")
+
+    edited_dir = mock_config_paths['playlists_edited_dir']
+    output_file = next(edited_dir.glob("*_siedited.xspf"))
+    content = output_file.read_text(encoding='utf-8')
+    locations = re.findall(r'<location>(.*?)</location>', content, re.IGNORECASE)
+    assert locations == [
+        "file:///D:/New%20Music/another%20exists.mp3",
+        "file:///D:/New%20Music/it%27s.flac",
+    ]
