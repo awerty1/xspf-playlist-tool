@@ -2,8 +2,8 @@
 
 # XSPF Playlist Tool
 
-[![CI](https://github.com/awerty1/XSPF_Analyzer_py/actions/workflows/ci.yml/badge.svg)](https://github.com/awerty1/XSPF_Analyzer_py/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/github/license/awerty1/XSPF_Analyzer_py)](LICENSE)
+[![CI](https://github.com/awerty1/xspf-playlist-tool/actions/workflows/ci.yml/badge.svg)](https://github.com/awerty1/xspf-playlist-tool/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/awerty1/xspf-playlist-tool)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/)
 
 Консольная утилита для диагностики и ремонта XSPF-плейлистов (VLC): поиск битых ссылок,
@@ -37,8 +37,8 @@
 библиотеку.
 
 ```bash
-git clone https://github.com/awerty1/XSPF_Analyzer_py.git
-cd XSPF_Analyzer_py
+git clone https://github.com/awerty1/xspf-playlist-tool.git
+cd xspf-playlist-tool
 python main.py examples/playlist_demo.xspf
 ```
 
@@ -47,7 +47,7 @@ python main.py examples/playlist_demo.xspf
 
 ### Готовый exe для Windows
 
-Скачайте `XSPF_Playlist_Tool.exe` из [GitHub Releases](https://github.com/awerty1/XSPF_Analyzer_py/releases)
+Скачайте `XSPF_Playlist_Tool.exe` из [GitHub Releases](https://github.com/awerty1/xspf-playlist-tool/releases)
 и запустите с путём к плейлисту (или перетащите `.xspf`-файл на exe):
 
 ```powershell

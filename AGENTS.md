@@ -63,7 +63,8 @@ python main.py            # запуск утилиты
   отказ от парсинга txt-отчёта, чистка конфига и импортов, JSON-манифест различий.
 - M1 закрыт; M2 выполнен: ElementTree, CLI без конфига, относительные `<location>`,
   `examples/`, README EN/RU со скриншотом, release-workflow `.github/workflows/release.yml`.
-- Публикация на GitHub и продвижение — эпик M3.
+- Эпик M3 начат: T3.1 — ссылки в README переведены на `awerty1/xspf-playlist-tool`;
+  переименование репозитория и метаданные GitHub настраиваются вручную.
 
 ## Definition of Done
 1. Поведение покрыто тестом (или изменён существующий).

@@ -2,8 +2,8 @@
 
 # XSPF Playlist Tool
 
-[![CI](https://github.com/awerty1/XSPF_Analyzer_py/actions/workflows/ci.yml/badge.svg)](https://github.com/awerty1/XSPF_Analyzer_py/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/github/license/awerty1/XSPF_Analyzer_py)](LICENSE)
+[![CI](https://github.com/awerty1/xspf-playlist-tool/actions/workflows/ci.yml/badge.svg)](https://github.com/awerty1/xspf-playlist-tool/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/awerty1/xspf-playlist-tool)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/)
 
 Console utility for diagnosing and repairing XSPF playlists (VLC): finding broken links,
@@ -36,8 +36,8 @@ differences, and merging playlists.
 Requires **Python 3.11+**. Nothing to install — runtime uses the standard library only.
 
 ```bash
-git clone https://github.com/awerty1/XSPF_Analyzer_py.git
-cd XSPF_Analyzer_py
+git clone https://github.com/awerty1/xspf-playlist-tool.git
+cd xspf-playlist-tool
 python main.py examples/playlist_demo.xspf
 ```
 
@@ -46,7 +46,7 @@ The interactive menu opens. To try the full repair scenario, follow
 
 ### Windows executable
 
-Download `XSPF_Playlist_Tool.exe` from [GitHub Releases](https://github.com/awerty1/XSPF_Analyzer_py/releases)
+Download `XSPF_Playlist_Tool.exe` from [GitHub Releases](https://github.com/awerty1/xspf-playlist-tool/releases)
 and run it with a playlist path (or drag and drop a `.xspf` file onto the exe):
 
 ```powershell

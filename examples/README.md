@@ -65,7 +65,7 @@ python main.py examples/playlist_demo.xspf
 directory_path = examples/music
 ```
 
-Можно указать и абсолютный путь, например `C:/Projects/XSPF_Analyzer_py/examples/music`.
+Можно указать и абсолютный путь, например `C:/Projects/xspf-playlist-tool/examples/music`.
 Если файла `config.ini` ещё нет, его можно создать копированием `config_example.ini`
 или через пункт **0** меню (изменить параметр `directory_path`, затем сохранить и выйти).
 

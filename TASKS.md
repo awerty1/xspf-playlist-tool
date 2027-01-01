@@ -89,7 +89,9 @@
   (`softprops/action-gh-release`).
 
 ## M3. Публикация (🟢)
-- [ ] **T3.1 Метаданные репозитория** — имя `xspf-playlist-tool`, description, topics
+- [~] **T3.1 Метаданные репозитория** — имя `xspf-playlist-tool`, description, topics
   (`xspf`, `vlc`, `playlist`, `repair`, `broken-links`, `music`, `cli`).
+  Локальные ссылки в README обновлены на новое имя; переименование и настройки на GitHub
+  выполняются вручную в Settings репозитория (нужен доступ к GitHub).
 - [ ] **T3.2 Release v1.0.0** — exe + zip, краткие release notes.
 - [ ] **T3.3 Анонсы** — черновики постов для r/VLC, форума VideoLAN, Habr.
