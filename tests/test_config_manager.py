@@ -26,6 +26,19 @@ def test_default_config_has_no_goodbye_msg(tmp_path):
     assert "goodbye_msg" not in cm.default_config["SETTINGS"]
 
 
+def test_init_default_config_in_memory_does_not_create_file(tmp_path):
+    """Конфигурация по умолчанию может работать в памяти без создания config.ini."""
+    config_path = tmp_path / "config.ini"
+    cm = ConfigManager(config_path=str(config_path))
+
+    cm.init_default_config_in_memory()
+
+    assert not config_path.exists()
+    assert {'PATHS', 'DIRECTORIES', 'FILES', 'SETTINGS'}.issubset(set(cm.config.sections()))
+    saved_file = cm.get_path("FILES", "saved_file")
+    assert saved_file.endswith("broken_links/broken_links.txt")
+
+
 def test_relative_mode_respected(tmp_path):
     """В режиме относительных путей значение возвращается как есть."""
     cm = ConfigManager(config_path=str(tmp_path / "config.ini"))

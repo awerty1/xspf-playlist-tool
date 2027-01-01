@@ -36,9 +36,9 @@
   `print` в `main.py` заменён на `ui.print_simple`. Тесты: `tests/test_config_manager.py`.
 - [x] **T1.5 Simple replace: кодирование имён** — имена файлов декодируются и заново
   URL-кодируются (`%20`, `%27`), умная замена разбирает путь через `clean_file_path`.
-- [x] **T1.6 Тесты** — 35 тестов: merge, diff, JSON-манифест, конфиг, кодирование путей,
+- [x] **T1.6 Тесты** — 43 теста: merge, diff, JSON-манифест, конфиг, кодирование путей,
   уникальные имена отчётов, пропуск создания плейлиста при пустой умной замене,
-  XML/namespace/CDATA/сущности.
+  XML/namespace/CDATA/сущности, CLI-аргументы (один и два плейлиста).
 - [x] **T1.8 Кодировка консоли в exe** — `main.py` принудительно включает UTF-8 для
   stdout/stderr (`reconfigure`), чтобы символы `✓`/эмодзи не роняли программу при
   перенаправленном выводе в Windows. Проверено на собранном exe.
@@ -60,7 +60,12 @@
   Тесты: `test_read_playlist_supports_namespaces_cdata_entities_and_attributes`,
   `test_replace_path_simple_preserves_metadata_attributes_and_entities`,
   `test_replace_path_smart_preserves_metadata_and_handles_entities`.
-- [ ] **T2.2 Запуск без конфига** — путь к плейлисту аргументом (`python main.py playlist.xspf`).
+- [x] **T2.2 Запуск без конфига** — до двух путей аргументами
+  (`python main.py playlist1.xspf [playlist2.xspf]`, работает и для exe / drag-and-drop).
+  Первый путь становится основным плейлистом, второй — вторым на сеанс; без `config.ini`
+  программа использует значения по умолчанию в памяти без вопросов.
+  `ConfigManager.init_default_config_in_memory()`. Тесты: `tests/test_main_cli.py`,
+  `test_init_default_config_in_memory_does_not_create_file`.
 - [ ] **T2.3 Относительные `<location>`** — разрешать относительно папки плейлиста.
 - [ ] **T2.4 examples/** — демо-плейлист и папка с «музыкой», пошаговый сценарий до/после.
 - [ ] **T2.5 README** — `README.md` (EN, основной) + `README.ru.md` (RU), скриншот/asciinema-гифка,

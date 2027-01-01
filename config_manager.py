@@ -186,6 +186,17 @@ class ConfigManager:
         # Сохраняем
         self.config[section][option] = value_to_save
 
+    def init_default_config_in_memory(self) -> None:
+        """Заполняет конфигурацию значениями по умолчанию без записи файла на диск."""
+        self.config = configparser.ConfigParser()
+        for section, options in self.default_config.items():
+            self.config[section] = {}
+            for key, value in options.items():
+                if any(x in key.lower() for x in ['path', 'dir', 'file']):
+                    self.config[section][key] = self.denormalize_path(str(value))
+                else:
+                    self.config[section][key] = str(value)
+
     def create_default_config(self) -> None:
         """Создает конфигурационный файл с настройками по умолчанию."""
         header_width = self.CONFIG_CREATION_HEADER_WIDTH_60
@@ -618,6 +629,7 @@ def create_directories() -> None:
     config_manager.create_directories()
 
 
-# Автоматически загружаем конфигурацию при импорте модуля
-load_config()
+# Автоматически загружаем конфигурацию при импорте модуля (если файл уже есть)
+if os.path.exists(config_manager.config_path):
+    load_config()
 create_directories()

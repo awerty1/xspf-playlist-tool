@@ -32,25 +32,62 @@ from playlist_analyzer import (
 )
 
 
-def main() -> None:
+def get_cli_playlist_paths(args: list[str] | None = None) -> list[str]:
+    """Возвращает до двух абсолютных путей к плейлистам из позиционных аргументов CLI."""
+    arguments = sys.argv[1:] if args is None else args
+    paths = []
+    for arg in arguments:
+        if arg and not arg.startswith('-'):
+            paths.append(os.path.abspath(os.path.expanduser(arg)))
+            if len(paths) == 2:
+                break
+    return paths
+
+
+def apply_cli_playlists(playlist_paths: list[str]) -> None:
+    """Подставляет плейлисты из аргументов как первый и второй на текущий сеанс."""
+    if not playlist_paths:
+        return
+    config_manager.set_path(sc.SECTION_PATHS, sc.PARAM_FIRST_PLAYLIST,
+                            playlist_paths[0], make_relative=False)
+    if len(playlist_paths) > 1:
+        config_manager.set_path(sc.SECTION_PATHS, sc.PARAM_SECOND_PLAYLIST,
+                                playlist_paths[1], make_relative=False)
+
+
+def main(args: list[str] | None = None) -> None:
     """Основная функция программы."""
+    cli_playlists = get_cli_playlist_paths(args)
+    for playlist_path in cli_playlists:
+        if not os.path.isfile(playlist_path):
+            ui.show_message(f"Файл плейлиста не найден: {playlist_path}", "error")
+            return
+
     # Создаем дефолтный config.ini если его нет
     if not os.path.exists(config_manager.config_path):
-        ui.print_header()
-        ui.show_message("Конфигурационный файл не найден!", "warning")
-        ui.print_simple("Создаю файл с настройками по умолчанию...")
+        if cli_playlists:
+            # Запуск с плейлистами в аргументах не требует ручной настройки конфига
+            config_manager.init_default_config_in_memory()
+            apply_cli_playlists(cli_playlists)
+            config_manager.create_directories()
+        else:
+            ui.print_header()
+            ui.show_message("Конфигурационный файл не найден!", "warning")
+            ui.print_simple("Создаю файл с настройками по умолчанию...")
 
-        try:
-            config_manager.create_default_config()
-            config_manager.load_config()
-            update_paths_from_config()
-            ui.show_message("Конфигурационный файл создан успешно!", "success")
-            ui.print_simple("\nИспользуйте пункт 0 в меню для редактирования настроек")
-            ui.print_simple("Все пути автоматически преобразуются в абсолютные относительно программы")
-        except Exception as ex:
-            ui.show_message(f"Ошибка при создании конфигурации: {ex}", "error")
+            try:
+                config_manager.create_default_config()
+                config_manager.load_config()
+                update_paths_from_config()
+                ui.show_message("Конфигурационный файл создан успешно!", "success")
+                ui.print_simple("\nИспользуйте пункт 0 в меню для редактирования настроек")
+                ui.print_simple("Все пути автоматически преобразуются в абсолютные относительно программы")
+            except Exception as ex:
+                ui.show_message(f"Ошибка при создании конфигурации: {ex}", "error")
 
-        ui.input_with_prompt(ui.color_text("\nНажмите Enter для продолжения... ", sc.Color.DIM))
+            ui.input_with_prompt(ui.color_text("\nНажмите Enter для продолжения... ", sc.Color.DIM))
+    elif cli_playlists:
+        apply_cli_playlists(cli_playlists)
 
     while True:
         try:

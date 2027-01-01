@@ -30,6 +30,17 @@ added (for example, `xspf_diff.txt` -> `xspf_diff_1.txt`).
 
 Playlist editing is XML-aware: namespaces, track metadata (`title`, `duration`, `extension`), attributes, entities (`&amp;`, `&#39;`) and CDATA are handled and preserved.
 
+# Running
+You can pass up to two playlist paths directly (works even without `config.ini`; on Windows you can also drag and drop a playlist onto the exe):
+
+```bash
+python main.py path/to/playlist.xspf
+python main.py path/to/playlist1.xspf path/to/playlist2.xspf
+XSPF_Playlist_Tool.exe path/to/playlist.xspf
+```
+
+The first playlist becomes the main playlist and the optional second one becomes the second playlist for the current session; the usual interactive menu opens.
+
 
 # Project structure
 ```chatinput
@@ -99,6 +110,17 @@ xspf_playlist_tool/
 Существующие отчёты и плейлисты не перезаписываются: если файл с таким именем уже есть, к имени добавляется суффикс `_1`, `_2`, ... (например, `xspf_diff.txt` → `xspf_diff_1.txt`).
 
 Правка плейлистов работает через XML-дерево: namespace, метаданные треков (`title`, `duration`, `extension`), атрибуты, сущности (`&amp;`, `&#39;`) и CDATA сохраняются.
+
+## Запуск
+Можно передать до двух путей к плейлистам аргументами (работает даже без `config.ini`; в Windows также можно перетащить плейлист на exe):
+
+```bash
+python main.py path/to/playlist.xspf
+python main.py path/to/playlist1.xspf path/to/playlist2.xspf
+XSPF_Playlist_Tool.exe path/to/playlist.xspf
+```
+
+Первый плейлист становится основным, необязательный второй — вторым плейлистом на время сеанса; после этого открывается обычное интерактивное меню.
 
 ## Структура проекта
 ```chatinput
