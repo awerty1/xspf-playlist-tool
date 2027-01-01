@@ -99,3 +99,26 @@
 - [ ] **T3.3 Анонсы (отложено)** — черновики постов для r/VLC, форума VideoLAN, Habr.
   Причина переноса: интерфейс пока полностью русский, проект сырой; вернуться после
   английской локализации UI и обкатки на первых пользователях.
+
+## M4. Полировка, локализация и CLI (🟢) — выполнено
+- [x] **T4.1 Единое оформление консоли** — общий модуль `console.py`: семантическая палитра
+  цветов, автоотключение цветов вне TTY и при `NO_COLOR`, ASCII-маркеры вместо эмодзи
+  и псевдографики (`[OK]`, `[X]`, `[!]`, `[i]`, `+ - |`, `#`), единый вывод для `ui.py`,
+  `playlist_analyzer.py`, `config_manager.py`, `utils.py`. Тесты:
+  `tests/test_i18n_console.py` (маркеры, цвета, меню без эмодзи).
+- [x] **T4.2 Режим отображения путей** — операции всегда работают с абсолютными
+  нормализованными путями; `get_display_path()` учитывает `use_relative_paths` только для
+  показа (относительные — лишь внутри папки программы, внешние остаются абсолютными).
+  Тесты: `test_relative_mode_respected`, `test_relative_display_keeps_external_paths_absolute`.
+- [x] **T4.3 Локализация RU/EN** — модуль `i18n.py`, язык по умолчанию `en`,
+  `[SETTINGS] language = en|ru`, переключение в редакторе конфига и флагом `--lang`;
+  перевод интерфейса, сообщений и отчётов. `language = en` добавлен в default config
+  и `config_example.ini`; некорректное значение откатывается на `en`.
+  Тесты: `tests/test_i18n_console.py`, `test_get_language_defaults_to_english`.
+- [x] **T4.4 Неинтерактивный CLI** — `argparse` с подкомандами `analyze`, `replace-simple`,
+  `replace-smart`, `diff`, `from-diff`, `merge`; глобальные `--lang`, `--no-color`,
+  `--version`, `--help`; без интерактива в CLI-режиме; коды возврата 0/1/2; старый режим
+  `python main.py [playlist1] [playlist2]` открывает меню. Тесты: `tests/test_cli.py`.
+- [x] **T4.5 Полировка релиза** — `APP_VERSION = 1.1.0`, `--version`, zip-архив
+  `XSPF_Playlist_Tool-windows.zip` с exe + README/LICENSE/config_example.ini в
+  release-workflow, обновление README EN/RU и скриншота без эмодзи.

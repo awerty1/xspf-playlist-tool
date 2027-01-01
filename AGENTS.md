@@ -25,13 +25,15 @@ python main.py            # запуск утилиты
 ## Карта кода
 | Файл | Назначение |
 |---|---|
-| `main.py` | Меню и цикл обработки выбора пользователя (пункты 0–9) |
-| `ui.py` | Вывод в консоль, цвета, меню, ввод |
+| `main.py` | CLI-подкоманды (argparse), старый запуск с плейлистами, меню и цикл выбора (0–9) |
+| `ui.py` | Вывод в консоль, меню, таблицы, ввод (через `console.py` и `i18n.py`) |
+| `console.py` | Семантическая палитра цветов, ASCII-маркеры, автоотключение цветов (TTY/`NO_COLOR`) |
+| `i18n.py` | Локализация `en`/`ru` (по умолчанию `en`), `t()`, `set_language()` |
 | `playlist_analyzer.py` | 6 операций: analyze, replace_simple, replace_smart, diff, create_from_diff, merge |
 | `utils.py` | Чтение/запись XSPF, `PlaylistPath`, `clean_file_path`, поиск файлов, `Statistics` |
-| `config_manager.py` | `ConfigManager`, `config.ini` рядом с exe/скриптом, нормализация путей |
+| `config_manager.py` | `ConfigManager`, `config.ini` рядом с exe/скриптом, нормализация путей, `get_display_path()` |
 | `config.py` | Геттеры путей из конфига (тонкая обёртка над `config_manager`) |
-| `styling_constants.py` | Константы вывода, оформления и `GOODBYE_MESSAGE` |
+| `styling_constants.py` | Константы вывода, оформления и `APP_VERSION` |
 | `tests/` | pytest-тесты; реальные файлы не трогают (`tmp_path` + `monkeypatch`) |
 | `config_example.ini` | Шаблон конфигурации для документации |
 | `TASKS.md` | Бэклог задач и критерии готовности |
@@ -64,8 +66,13 @@ python main.py            # запуск утилиты
 - M1 закрыт; M2 выполнен: ElementTree, CLI без конфига, относительные `<location>`,
   `examples/`, README EN/RU со скриншотом, release-workflow `.github/workflows/release.yml`.
 - M3: T3.1 (репозиторий `awerty1/xspf-playlist-tool`, description, topics) и
-  T3.2 (Release v1.0.0 с exe) выполнены. T3.3 (анонсы) отложена: UI русский, проект сырой.
-- Release-workflow собирает exe на Windows; `main.spec` не должен ссылаться на файлы,
+  T3.2 (Release v1.0.0 с exe) выполнены. T3.3 (анонсы) отложена.
+- M4 выполнен: `console.py` (единые цвета/ASCII, автоотключение в не-TTY и при `NO_COLOR`),
+  `i18n.py` (язык по умолчанию `en`, `language = en|ru`), отображение путей вынесено в
+  `get_display_path()`, добавлены CLI-подкоманды `argparse` (`--lang`, `--no-color`,
+  `--version`), версия `1.1.0`; тесты: `tests/test_i18n_console.py`, `tests/test_cli.py`.
+- Release-workflow собирает exe на Windows и zip `XSPF_Playlist_Tool-windows.zip`
+  (exe + README/LICENSE/`config_example.ini`); `main.spec` не должен ссылаться на файлы,
   которых нет в чистом клоне (это проверяет `tests/test_main_spec.py`).
 
 ## Definition of Done

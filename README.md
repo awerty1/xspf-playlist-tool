@@ -11,7 +11,9 @@ simple and smart path replacement, comparing two playlists, creating a playlist 
 differences, and merging playlists.
 
 - **No runtime dependencies** — only the Python standard library.
-- **Interactive menu** in the console (menu items `0`–`9`; interface messages are in Russian).
+- **Interactive menu and non-interactive CLI** (menu items `0`–`9`, plus subcommands for scripts).
+- **English and Russian UI** — English is the default; switch with `--lang ru` or `language = ru`
+  in `config.ini`.
 - **Safe by default** — existing reports and playlists are never overwritten.
 
 ![XSPF Playlist Tool demo](docs/screenshot.svg)
@@ -46,14 +48,20 @@ The interactive menu opens. To try the full repair scenario, follow
 
 ### Windows executable
 
-Download `XSPF_Playlist_Tool.exe` from [GitHub Releases](https://github.com/awerty1/xspf-playlist-tool/releases)
-and run it with a playlist path (or drag and drop a `.xspf` file onto the exe):
+Download `XSPF_Playlist_Tool-windows.zip` (or the standalone `XSPF_Playlist_Tool.exe`) from
+[GitHub Releases](https://github.com/awerty1/xspf-playlist-tool/releases) and run it with a
+playlist path (or drag and drop a `.xspf` file onto the exe):
 
 ```powershell
 .\XSPF_Playlist_Tool.exe path\to\playlist.xspf
 ```
 
+The zip archive bundles the exe with `README.md`, `README.ru.md`, `LICENSE` and
+`config_example.ini`.
+
 ## Command line usage
+
+### Interactive menu
 
 ```bash
 python main.py
@@ -65,6 +73,22 @@ python main.py path/to/playlist1.xspf path/to/playlist2.xspf
   the second becomes the second playlist for the current session.
 - Playlist paths work even without `config.ini` — defaults are used in memory for that run.
 - In Windows, dropping a `.xspf` file onto `XSPF_Playlist_Tool.exe` passes its path as an argument.
+
+### Non-interactive commands
+
+```bash
+python main.py analyze playlist.xspf [--report report.txt]
+python main.py replace-simple playlist.xspf new/base/folder [--output-dir DIR]
+python main.py replace-smart playlist.xspf music/folder [--not-found report.txt] [--output-dir DIR]
+python main.py diff playlist1.xspf playlist2.xspf [--report xspf_diff.txt]
+python main.py from-diff [--diff-file xspf_diff.txt] [--output diff_playlist.xspf]
+python main.py merge playlist1.xspf playlist2.xspf [--output merged.xspf]
+```
+
+Global options: `--lang {en,ru}` (interface language for this run), `--no-color`, `--version`,
+`-h/--help`. In CLI mode there are no prompts, screen clears or exit countdowns. Colors are
+disabled automatically when output is not a TTY or `NO_COLOR` is set. Errors go to `stderr`.
+Exit codes: `0` success, `1` operation failed, `2` invalid arguments or missing input file.
 
 ## Menu
 
@@ -115,10 +139,14 @@ absolute, relative to the program directory, or use Windows environment variable
 - `[PATHS]` — `first_playlist`, `second_playlist`, `diff_playlist`, `new_path`,
   `directory_path`.
 - `[DIRECTORIES]` and `[FILES]` — where edited playlists and reports are written.
-- `[SETTINGS]` — `auto_create_dirs`, `use_relative_paths`, `show_debug_info`.
+- `[SETTINGS]` — `language` (`en` or `ru`, default `en`), `auto_create_dirs`,
+  `use_relative_paths`, `show_debug_info`.
 
 Playlist paths passed on the command line are applied to the current session only and are not
-saved to `config.ini`.
+saved to `config.ini`. `use_relative_paths` changes only how paths are *displayed*: operations
+always use normalized absolute paths, and paths outside the program folder stay absolute even
+in relative display mode. The language can be changed in the interactive config editor
+(option `3`) or per run with `--lang ru`.
 
 ## Development
 
@@ -140,19 +168,22 @@ pip install pyinstaller
 pyinstaller --clean --noconfirm main.spec
 ```
 
-Pushing a tag like `v1.0.0` triggers the `Release` workflow: it builds the exe on Windows,
-smoke-tests it, uploads it as a workflow artifact and attaches it to the GitHub Release.
+Pushing a tag like `v1.1.0` triggers the `Release` workflow: it builds the exe on Windows,
+smoke-tests it, packs the exe with the docs and `config_example.ini` into a zip archive,
+uploads the artifacts and attaches them to the GitHub Release.
 
 ## Project structure
 
 ```text
-main.py                # Entry point and interactive menu loop
-ui.py                  # Console output, colors, menu and input helpers
+main.py                # Entry point, CLI subcommands and interactive menu loop
+ui.py                  # Console UI: menu, tables, input helpers
+console.py             # Shared semantic colors, ASCII markers, TTY/NO_COLOR handling
+i18n.py                # English/Russian localization dictionaries and t()
 playlist_analyzer.py   # Core operations: analyze, replace, diff, merge
 utils.py               # XSPF helpers, path utilities, file search, statistics
 config_manager.py      # config.ini handling and path normalization
 config.py              # Config path getters
-styling_constants.py   # UI constants and messages
+styling_constants.py   # UI constants and app version
 tests/                 # pytest suite (uses tmp_path, never touches real files)
 examples/              # Demo playlist, placeholder music and walkthrough
 docs/                  # README image assets

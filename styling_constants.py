@@ -3,6 +3,9 @@
 всего проекта XSPF Playlist Tool.
 """
 
+# Версия приложения (SemVer, см. Release workflow)
+APP_VERSION = "1.1.0"
+
 # ========== КОНСТАНТЫ ДЛЯ ОФОРМЛЕНИЯ (ШИРИНЫ, ДЛИНЫ) ==========
 # Ширины заголовков и разделителей
 PROGRAM_HEADER_WIDTH = 60
@@ -25,9 +28,8 @@ MAX_BROKEN_LINKS_TO_SHOW_FULL = 5
 NUMBER_OF_TRACKS_TO_SHOW = 5
 MAX_REPLACEMENT_EXAMPLES = 3
 
-# Интервалы обновления прогресса
-ANALYSIS_PROGRESS_UPDATE_INTERVAL = 5
-SMART_REPLACE_PROGRESS_UPDATE_INTERVAL = 5
+# Максимальное число обновлений прогресс-бара на операцию
+PROGRESS_MAX_UPDATES = 100
 
 # Максимальные значения для консоли
 MAX_CONSOLE_WIDTH = 120
@@ -107,5 +109,4 @@ PARAM_PLAYLISTS_DIR = 'playlists'
 PARAM_PLAYLISTS_EDITED_DIR = 'playlists_edited'
 PARAM_BROKEN_LINKS_DIR = 'broken_links'
 
-# Прощальное сообщение при выходе (раньше хранилось в config.ini)
-GOODBYE_MESSAGE = 'Вы успешно вышли из программы. Хорошего вам дня!'
+# Прощальное сообщение при выходе теперь берётся из i18n (ключ goodbye.message)

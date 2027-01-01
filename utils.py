@@ -10,6 +10,8 @@ import xml.etree.ElementTree as ET
 from typing import Tuple, List
 from dataclasses import dataclass
 
+import console
+import i18n
 import styling_constants as sc
 
 
@@ -143,7 +145,7 @@ def read_playlist(playlist_path: str) -> List[PlaylistPath]:
             paths.append(PlaylistPath(path_to_file=path))
 
     except Exception as e:
-        print(f"Ошибка при чтении плейлиста {playlist_path}: {e}")
+        console.print_error(i18n.t("utils.read_playlist_error", path=playlist_path, error=e))
 
     return paths
 
@@ -183,7 +185,7 @@ def write_xspf_header(output_file) -> None:
     output_file.write('<?xml version="1.0" encoding="UTF-8"?>\n')
     output_file.write('<playlist xmlns="https://xspf.org/ns/0/" '
                       'xmlns:vlc="https://www.videolan.org/vlc/playlist/ns/0/" version="1">\n')
-    output_file.write('\t<title>Плейлист</title>\n')
+    output_file.write(f"\t<title>{i18n.t('xspf.default_title')}</title>\n")
     output_file.write('\t<trackList>\n')
 
 
@@ -235,7 +237,7 @@ class Statistics:
 
         # Проверяем, что операция была начата
         if self.start_time is None:
-            print("[!] Ошибка: операция не была начата!")
+            console.print_warning(i18n.t("stats.not_started"))
             self.reset()
             return
 
@@ -244,34 +246,37 @@ class Statistics:
         try:
             duration = self.end_time - self.start_time
 
-            separator_line = generate_multiplied_separator_line(sc.STATS_SEPARATOR_CHAR, sc.STATS_SEPARATOR_LENGTH)
-            print(f"\n{separator_line}")
-            print(f"СТАТИСТИКА ОПЕРАЦИИ: {self.operation_name}")
-            print(f"{separator_line}")
+            console.print_section(
+                i18n.t("stats.title", name=self.operation_name),
+                width=sc.STATS_SEPARATOR_LENGTH,
+                trailing_blank=False,
+            )
 
             if self.total_files >= 0:
-                print(f"Всего треков: {self.total_files}")
+                print(i18n.t("stats.total_tracks", count=self.total_files))
             if self.broken_links > 0 or self.working_links > 0:
                 broken_pct = (self.broken_links / self.total_files * 100) if self.total_files > 0 else 0
                 working_pct = (self.working_links / self.total_files * 100) if self.total_files > 0 else 0
-                print(f"Сломанных ссылок: {self.broken_links} ({broken_pct:.1f}%)")
-                print(f"Рабочих ссылок: {self.working_links} ({working_pct:.1f}%)")
+                print(i18n.t("stats.broken", count=self.broken_links, pct=broken_pct))
+                print(i18n.t("stats.working", count=self.working_links, pct=working_pct))
             if self.not_found_files > 0:
                 percentage = (self.not_found_files / self.total_files * 100) if self.total_files > 0 else 0
-                print(f"Ненайденных файлов: {self.not_found_files} ({percentage:.1f}%)")
+                print(i18n.t("stats.not_found", count=self.not_found_files, pct=percentage))
             if self.found_files > 0:
                 percentage = (self.found_files / self.total_files * 100) if self.total_files > 0 else 0
-                print(f"Найденных файлов: {self.found_files} ({percentage:.1f}%)")
+                print(i18n.t("stats.found", count=self.found_files, pct=percentage))
             if self.differences_found > 0:
-                print(f"Найдено различий: {self.differences_found}")
+                print(i18n.t("stats.differences", count=self.differences_found))
             if self.duplicates_found > 0:
-                print(f"Найдено дубликатов: {self.duplicates_found}")
+                print(i18n.t("stats.duplicates", count=self.duplicates_found))
 
-            print(f"\nВремя выполнения: {duration:{sc.DURATION_FORMAT}} сек.")
-            print(f"{separator_line}")
+            print("\n" + i18n.t("stats.duration",
+                                duration=format(duration, sc.DURATION_FORMAT)))
+            print()
+            console.print_rule(sc.STATS_SEPARATOR_LENGTH)
 
         except Exception as e:
-            print(f"[!] Ошибка при выводе статистики: {e}")
+            console.print_warning(i18n.t("stats.print_error", error=e))
         finally:
             # Сброс статистики всегда выполняется
             self.reset()

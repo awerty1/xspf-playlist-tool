@@ -2,10 +2,18 @@
 Менеджер конфигурации для работы с config.ini файлом.
 """
 
+import configparser
 import os
 import sys
-import configparser
-from typing import Dict, Any, Optional
+from typing import Any, Dict, Optional
+
+import console
+import i18n
+
+
+def _is_path_option(section: str, key: str) -> bool:
+    """Является ли параметр путём (все параметры PATHS/DIRECTORIES/FILES — пути)."""
+    return section in ('PATHS', 'DIRECTORIES', 'FILES')
 
 
 def get_exe_dir() -> str:
@@ -65,6 +73,7 @@ class ConfigManager:
                 'merged_playlist': os.path.join(exe_dir, 'playlists_edited', 'merged_playlist.xspf'),
             },
             'SETTINGS': {
+                'language': i18n.DEFAULT_LANGUAGE,
                 'auto_create_dirs': 'yes',
                 'use_relative_paths': 'no',
                 'show_debug_info': 'no',
@@ -121,49 +130,56 @@ class ConfigManager:
             # Может возникнуть на Windows при разных дисках
             return path.replace('\\', '/')
 
-    def get_path(self, section: str, option: str) -> str:
-        """Получает путь из конфигурации и нормализует его."""
+    def is_relative_display_enabled(self) -> bool:
+        """Включён ли относительный режим отображения путей."""
         try:
-            # Получаем значение из конфига
+            return self.config.getboolean('SETTINGS', 'use_relative_paths', fallback=False)
+        except ValueError:
+            return False
+
+    def format_display_path(self, path: str) -> str:
+        """Форматирует путь только для показа в консоли с учётом режима отображения."""
+        if not path:
+            return ''
+        normalized = self.normalize_path(path)
+        if self.is_relative_display_enabled():
+            return self.denormalize_path(normalized)
+        return normalized
+
+    def get_path(self, section: str, option: str) -> str:
+        """Получает путь из конфигурации и всегда возвращает нормализованный абсолютный путь."""
+        try:
             raw_value = self.config.get(section, option)
 
-            # Если это не путь (булевы значения в SETTINGS), возвращаем как есть
+            # Для SETTINGS значения не являются путями
             if section == 'SETTINGS':
-                # Для SETTINGS возвращаем значение без нормализации
                 return raw_value
 
-            # Получаем настройку использования относительных путей
-            use_relative = False
-            try:
-                use_relative = self.config.getboolean('SETTINGS', 'use_relative_paths', fallback=False)
-            except ValueError:
-                pass
-
-            if use_relative:
-                # Если используем относительные пути, просто очищаем
-                result = raw_value.replace('\\', '/').strip()
-                return result
-            else:
-                # Иначе нормализуем (делаем абсолютным)
-                result = self.normalize_path(raw_value)
-                return result
+            return self.normalize_path(raw_value)
 
         except (configparser.NoSectionError, configparser.NoOptionError):
             # Если параметр не найден, берем значение по умолчанию
             default_value = self.default_config.get(section, {}).get(option, '')
-
-            # Проверяем настройку использования относительных путей для значения по умолчанию
-            try:
-                use_relative = self.config.getboolean('SETTINGS', 'use_relative_paths', fallback=False)
-            except ValueError:
-                use_relative = False
-
             if section == 'SETTINGS':
                 return str(default_value)
-            elif use_relative:
-                return self.denormalize_path(str(default_value))
-            else:
-                return self.normalize_path(str(default_value))
+            return self.normalize_path(str(default_value))
+
+    def get_display_path(self, section: str, option: str) -> str:
+        """Возвращает путь только для отображения с учётом use_relative_paths."""
+        if section == 'SETTINGS':
+            return self.get_path(section, option)
+        path = self.get_path(section, option)
+        if self.is_relative_display_enabled():
+            return self.denormalize_path(path)
+        return path
+
+    def get_language(self) -> str:
+        """Возвращает язык интерфейса из конфигурации (по умолчанию en)."""
+        try:
+            raw = self.config.get('SETTINGS', 'language', fallback='')
+        except (configparser.NoSectionError, configparser.NoOptionError):
+            raw = ''
+        return i18n.normalize_language(raw)
 
     def set_path(self, section: str, option: str, value: str, make_relative: bool = None) -> None:
         """Устанавливает значение в конфигурации."""
@@ -172,14 +188,11 @@ class ConfigManager:
 
         # Определяем, нужно ли сохранять как относительный путь
         if make_relative is None:
-            try:
-                make_relative = self.config.getboolean('SETTINGS', 'use_relative_paths', fallback=False)
-            except ValueError:
-                make_relative = False
+            make_relative = self.is_relative_display_enabled()
 
         # Преобразуем значение для сохранения
-        if make_relative:
-            value_to_save = self.denormalize_path(value)
+        if make_relative and section != 'SETTINGS':
+            value_to_save = self.denormalize_path(self.normalize_path(value))
         else:
             value_to_save = value.replace('\\', '/')
 
@@ -192,7 +205,7 @@ class ConfigManager:
         for section, options in self.default_config.items():
             self.config[section] = {}
             for key, value in options.items():
-                if any(x in key.lower() for x in ['path', 'dir', 'file']):
+                if _is_path_option(section, key):
                     self.config[section][key] = self.denormalize_path(str(value))
                 else:
                     self.config[section][key] = str(value)
@@ -200,19 +213,17 @@ class ConfigManager:
     def create_default_config(self) -> None:
         """Создает конфигурационный файл с настройками по умолчанию."""
         header_width = self.CONFIG_CREATION_HEADER_WIDTH_60
-        print("\n" + "=" * header_width)
-        print(" СОЗДАНИЕ КОНФИГУРАЦИОННОГО ФАЙЛА")
-        print("=" * header_width)
+        console.print_section(i18n.t("config.creating.title"), width=header_width)
 
-        print(f"\nДиректория программы: {self.exe_dir}")
-        print(f"Конфигурационный файл будет создан: {self.config_path}")
+        print(i18n.t("common.program_directory", path=self.exe_dir))
+        print(i18n.t("config.file_will_be_created", path=self.config_path))
 
         # Создаем конфиг с значениями по умолчанию
         for section, options in self.default_config.items():
             self.config[section] = {}
             for key, value in options.items():
                 # Для путей сохраняем как относительные (для читаемости)
-                if any(x in key.lower() for x in ['path', 'dir', 'file']):
+                if _is_path_option(section, key):
                     rel_value = self.denormalize_path(str(value))
                     self.config[section][key] = rel_value
                 else:
@@ -223,52 +234,55 @@ class ConfigManager:
             with open(self.config_path, 'w', encoding='utf-8') as configfile:
                 self.config.write(configfile)
 
-            print(f"\n[✓] Конфигурационный файл успешно создан!")
-            print(f"   Путь: {self.config_path}")
+            console.print_success(i18n.t("config.created_success"))
+            print(i18n.t("config.path_label", path=self.config_path))
 
             # Показываем справку по путям
             self.show_path_help()
 
         except Exception as e:
-            print(f"\n[X] Ошибка при создании конфигурационного файла: {e}")
-            print(f"   Убедитесь, что у вас есть права на запись в директорию: {self.exe_dir}")
+            console.print_error(i18n.t("config.create_error", error=e))
+            console.print_note(i18n.t("config.write_permission_dir", path=self.exe_dir))
 
     def show_path_help(self) -> None:
         """Показывает справку по формату путей."""
         header_width = self.CONFIG_CREATION_HEADER_WIDTH_60
-        print("\n" + "=" * header_width)
-        print(" СПРАВКА ПО ФОРМАТУ ПУТЕЙ")
-        print("=" * header_width)
+        console.print_section(i18n.t("config.help.title"), width=header_width)
 
-        print("\nВы можете использовать следующие форматы путей:")
-        print("\n1. АБСОЛЮТНЫЕ ПУТИ (рекомендуется):")
-        print("   • Windows: C:/Users/Имя/Музыка/playlist.xspf")
-        print("   • Windows: D:\\Музыка\\Плейлисты\\playlist.xspf")
-        print("   • Linux/Mac: /home/user/music/playlist.xspf")
+        def _subheading(text: str) -> None:
+            print("\n" + console.colorize(text, console.Style.HEADER))
 
-        print("\n2. ОТНОСИТЕЛЬНЫЕ ПУТИ (относительно программы):")
-        print("   • playlists/playlist.xspf")
-        print("   • ../playlists/playlist.xspf")
-        print("   • ./playlist.xspf")
+        print(i18n.t("config.help.formats"))
+        _subheading(i18n.t("config.help.absolute_title"))
+        print(i18n.t("config.help.absolute_win1"))
+        print(i18n.t("config.help.absolute_win2"))
+        print(i18n.t("config.help.absolute_posix"))
 
-        print("\n3. ПЕРЕМЕННЫЕ ОКРУЖЕНИЯ (только Windows):")
-        print("   • %USERPROFILE%/Music/playlist.xspf")
-        print("   • %APPDATA%/playlist.xspf")
+        _subheading(i18n.t("config.help.relative_title"))
+        print(i18n.t("config.help.relative_1"))
+        print(i18n.t("config.help.relative_2"))
+        print(i18n.t("config.help.relative_3"))
 
-        print("\n4. СЕТЕВЫЕ ПУТИ (Windows):")
-        print("   • //server/share/playlist.xspf")
-        print("   • \\\\server\\share\\playlist.xspf")
+        _subheading(i18n.t("config.help.env_title"))
+        print(i18n.t("config.help.env_1"))
+        print(i18n.t("config.help.env_2"))
 
-        print("\n[?] Совет: Используйте абсолютные пути для надежности!")
-        print("   Откройте config.ini в блокноте и отредактируйте пути.")
+        _subheading(i18n.t("config.help.network_title"))
+        print(i18n.t("config.help.network_1"))
+        print(i18n.t("config.help.network_2"))
 
-        input("\nНажмите Enter для продолжения...")
+        print()
+        console.print_info(i18n.t("config.help.advice"))
+        console.print_note(i18n.t("common.edit_config_tip"))
+
+        console.print_prompt("\n" + i18n.t("common.press_enter"))
+        print()
 
     def load_config(self) -> bool:
         """Загружает конфигурацию из файла."""
         # Проверяем существование файла
         if not os.path.exists(self.config_path):
-            print(f"\n[!]  Конфигурационный файл не найден: {self.config_path}")
+            console.print_warning(i18n.t("config.load_not_found", path=self.config_path))
             return False
 
         try:
@@ -282,27 +296,29 @@ class ConfigManager:
             required_sections = ['PATHS', 'DIRECTORIES', 'FILES', 'SETTINGS']
             for section in required_sections:
                 if section not in self.config:
-                    print(f"[!]  В конфигурационном файле отсутствует секция: [{section}]")
+                    console.print_warning(i18n.t("config.missing_section", section=section))
                     # Добавляем недостающие секции со значениями по умолчанию
                     if section in self.default_config:
-                        self.config[section] = self.default_config[section].copy()
+                        self.config[section] = {
+                            key: str(value) for key, value in self.default_config[section].items()
+                        }
 
             # Показываем информацию о загрузке (если включена отладка)
             try:
                 if self.config.getboolean('SETTINGS', 'show_debug_info', fallback=False):
-                    print(f"[✓] Конфигурация загружена из: {self.config_path}")
-                    print(f"   Директория программы: {self.exe_dir}")
+                    console.print_success(i18n.t("config.loaded_from", path=self.config_path))
+                    print("   " + i18n.t("common.program_directory", path=self.exe_dir))
             except ValueError:
                 pass
 
             return True
 
         except configparser.Error as e:
-            print(f"[X] Ошибка при чтении конфигурационного файла: {e}")
-            print("   Проверьте синтаксис файла config.ini")
+            console.print_error(i18n.t("config.read_error", error=e))
+            console.print_note(i18n.t("config.check_syntax"))
             return False
         except Exception as e:
-            print(f"[X] Неожиданная ошибка при загрузке конфигурации: {e}")
+            console.print_error(i18n.t("config.unexpected_load_error", error=e))
             return False
 
     def save_config(self) -> bool:
@@ -320,14 +336,14 @@ class ConfigManager:
             # Показываем информацию о сохранении (если включена отладка)
             try:
                 if self.config.getboolean('SETTINGS', 'show_debug_info', fallback=False):
-                    print(f"[✓] Конфигурация сохранена в: {self.config_path}")
+                    console.print_success(i18n.t("config.saved_to", path=self.config_path))
             except ValueError:
                 pass
 
             return True
 
         except Exception as e:
-            print(f"[X] Ошибка при сохранении конфигурации: {e}")
+            console.print_error(i18n.t("config.save_error", error=e))
             return False
 
     def create_directories(self) -> None:
@@ -373,94 +389,109 @@ class ConfigManager:
                     # Показываем информацию (если включена отладка)
                     try:
                         if self.config.getboolean('SETTINGS', 'show_debug_info', fallback=False):
-                            print(f"[MKDIR] Создана директория: {directory}")
+                            print("[MKDIR] " + i18n.t("config.dir_created", path=directory))
                     except ValueError:
                         pass
             except Exception as e:
-                print(f"[!]  Не удалось создать директорию {directory}: {e}")
+                console.print_warning(i18n.t("config.dir_create_failed", path=directory, error=e))
 
     def edit_config_interactively(self) -> bool:
         """Интерактивное редактирование конфигурации."""
 
         while True:
-            print("\nДоступные действия:")
-            print("1. Изменить конкретный параметр")
-            print("2. Показать все параметры")
-            print("3. Восстановить значения по умолчанию")
-            print("4. Переключить режим отображения путей (абсолютные/относительные)")
-            print("5. Показать справку по формату путей")
-            print("6. Сохранить и выйти")
-            print("7. Выйти без сохранения")
+            print("\n" + console.colorize(i18n.t("config.actions_title"), console.Style.HEADER))
+            print(i18n.t("config.action.edit"))
+            print(i18n.t("config.action.show"))
+            print(i18n.t("config.action.toggle_language"))
+            print(i18n.t("config.action.toggle_paths"))
+            print(i18n.t("config.action.path_help"))
+            print(i18n.t("config.action.defaults"))
+            print(i18n.t("config.action.save"))
+            print(i18n.t("config.action.exit_no_save"))
 
             try:
-                action = input("\nВыберите действие (1-7): ").strip()
+                action = console.print_prompt(
+                    "\n" + i18n.t("config.edit.choose_action")
+                ).strip()
+                print()
 
                 if action == '1':
                     self.edit_specific_parameter()
                 elif action == '2':
                     self.show_all_parameters()
                 elif action == '3':
-                    self.restore_defaults()
+                    self.toggle_language()
                 elif action == '4':
                     self.toggle_path_mode()
                 elif action == '5':
                     self.show_path_help()
                 elif action == '6':
+                    self.restore_defaults()
+                elif action == '7':
                     if self.save_config():
-                        print("[✓] Изменения сохранены!")
-                        input("\nНажмите Enter для продолжения...")
+                        console.print_success(i18n.t("config.edit.saved"))
+                        i18n.set_language(self.get_language())
+                        console.print_prompt("\n" + i18n.t("common.press_enter"))
+                        print()
                         return True
                     else:
                         continue
-                elif action == '7':
-                    print("Изменения не сохранены.")
+                elif action == '8':
+                    console.print_info(i18n.t("config.edit.not_saved"))
                     # Перезагружаем конфиг из файла
                     self.load_config()
+                    i18n.set_language(self.get_language())
                     return False
                 else:
-                    print("[X] Неверный выбор. Пожалуйста, выберите от 1 до 7.")
+                    console.print_error(i18n.t("config.edit.invalid_choice"))
             except (KeyboardInterrupt, EOFError):
-                print("\nОтмена редактирования.")
+                print()
+                console.print_info(i18n.t("config.edit.cancelled"))
                 self.load_config()  # Перезагружаем из файла
+                i18n.set_language(self.get_language())
                 return False
             except Exception as e:
-                print(f"[X] Ошибка: {e}")
+                console.print_error(i18n.t("config.edit.error", error=e))
 
     def edit_specific_parameter(self) -> None:
         """Изменение конкретного параметра."""
         border_width = self.CONFIG_CREATION_HEADER_WIDTH_60
-        print("\n" + "=" * border_width)
-        print(" ИЗМЕНЕНИЕ ПАРАМЕТРА")
-        print("=" * border_width)
+        console.print_section(i18n.t("config.param.title"), width=border_width)
 
         # Показываем доступные секции
         sections = list(self.config.sections())
         if not sections:
-            print("В конфигурации нет секций.")
+            console.print_info(i18n.t("config.param.no_sections"))
             return
 
-        print("\nДоступные секции:")
+        print(console.colorize(i18n.t("config.param.sections_title"), console.Style.HEADER))
         for i, section in enumerate(sections, 1):
             print(f"{i}. [{section}]")
 
         try:
             # Выбор секции
-            section_choice = input("\nВыберите номер секции (или 0 для отмены): ").strip()
+            section_choice = console.print_prompt(
+                "\n" + i18n.t("config.param.choose_section")
+            ).strip()
+            print()
             if section_choice == '0':
                 return
 
             section_idx = int(section_choice) - 1
             if not (0 <= section_idx < len(sections)):
-                print("[X] Неверный номер секции.")
+                console.print_error(i18n.t("config.param.invalid_section"))
                 return
 
             section = sections[section_idx]
 
             # Показываем параметры в секции
-            print(f"\nПараметры в секции [{section}]:")
+            print(console.colorize(
+                i18n.t("config.param.section_params", section=section),
+                console.Style.HEADER,
+            ))
             keys = list(self.config[section].keys())
             if not keys:
-                print("В этой секции нет параметров.")
+                console.print_info(i18n.t("config.param.no_params"))
                 return
 
             for i, key in enumerate(keys, 1):
@@ -468,115 +499,143 @@ class ConfigManager:
                 print(f"{i}. {key} = {value}")
 
             # Выбор параметра
-            key_choice = input("\nВыберите номер параметра (или 0 для отмены): ").strip()
+            key_choice = console.print_prompt(
+                "\n" + i18n.t("config.param.choose_param")
+            ).strip()
+            print()
             if key_choice == '0':
                 return
 
             key_idx = int(key_choice) - 1
             if not (0 <= key_idx < len(keys)):
-                print("[X] Неверный номер параметра.")
+                console.print_error(i18n.t("config.param.invalid_param"))
                 return
 
             key = keys[key_idx]
             old_value = self.config[section][key]
 
             # Получаем новое значение
-            print(f"\nТекущее значение: {old_value}")
-            new_value = input(f"Введите новое значение для '{key}' (Enter - оставить без изменений): ").strip()
+            print(i18n.t("config.param.current_value", value=old_value))
+            new_value = console.print_prompt(
+                i18n.t("config.param.enter_value", key=key)
+            ).strip()
+            print()
 
             if new_value == '':
-                print("Значение не изменено.")
+                console.print_info(i18n.t("config.param.unchanged"))
                 return
 
             # Устанавливаем новое значение
             self.config[section][key] = new_value
-            print(f"[✓] Параметр '{key}' изменен.")
+            console.print_success(i18n.t("config.param.changed", key=key))
+
+            # Если изменили настройку языка — применяем сразу
+            if section == 'SETTINGS' and key == 'language':
+                applied = i18n.set_language(new_value)
+                self.config[section][key] = applied
+                console.print_success(i18n.t("config.language.changed",
+                                             language=i18n.language_name(applied)))
+                console.print_note(i18n.t("config.param.reload_needed"))
 
             # Если изменили настройку путей, обновляем режим
             if section == 'SETTINGS' and key == 'use_relative_paths':
-                print("\n[!]  Режим отображения путей изменен.")
-                print("   Для применения изменений перезагрузите конфигурацию.")
+                console.print_warning(i18n.t("config.param.path_mode_changed"))
+                console.print_note(i18n.t("config.param.reload_needed"))
 
         except ValueError:
-            print("[X] Пожалуйста, введите число.")
+            console.print_error(i18n.t("config.param.enter_number"))
         except Exception as e:
-            print(f"[X] Ошибка: {e}")
+            console.print_error(i18n.t("config.edit.error", error=e))
 
     def show_all_parameters(self, show_absolute: bool = None) -> None:
         """Показывает все параметры конфигурации."""
         header_width = self.CONFIG_CREATION_HEADER_WIDTH_60
-        print("\n" + "=" * header_width)
-        print(" ТЕКУЩАЯ КОНФИГУРАЦИЯ")
-        print("=" * header_width)
+        console.print_section(i18n.t("config.current.title"), width=header_width)
 
         # Определяем, показывать ли абсолютные пути
         if show_absolute is None:
-            try:
-                show_absolute = not self.config.getboolean('SETTINGS', 'use_relative_paths', fallback=False)
-            except ValueError:
-                show_absolute = True
+            show_absolute = not self.is_relative_display_enabled()
 
-        print(f"\nДиректория программы: {self.exe_dir}")
-        print(f"Конфигурационный файл: {self.config_path}")
-        print(f"Режим отображения путей: {'АБСОЛЮТНЫЕ' if show_absolute else 'ОТНОСИТЕЛЬНЫЕ'}")
+        print(i18n.t("common.program_directory", path=self.exe_dir))
+        print(i18n.t("config.file_label", path=self.config_path))
+        mode = (i18n.t("config.mode.absolute") if show_absolute
+                else i18n.t("config.mode.relative"))
+        print(i18n.t("config.current.display_mode", mode=mode))
 
         for section in self.config.sections():
-            print(f"\n[{section}]")
+            print("\n" + console.colorize(f"[{section}]", console.Style.HEADER))
             for key, value in self.config[section].items():
-                # Для путей показываем в выбранном формате
-                if any(x in key.lower() for x in ['path', 'dir', 'file']):
+                # Для путей показываем в выбранном формате (рабочие пути остаются абсолютными)
+                if _is_path_option(section, key):
+                    normalized = self.normalize_path(str(value))
                     if show_absolute:
-                        abs_value = self.normalize_path(value)
-                        print(f"{key} = {abs_value}")
+                        display_value = normalized
                     else:
-                        print(f"{key} = {value}")
+                        display_value = self.denormalize_path(normalized)
+                    print(f"{key} = {display_value}")
                 else:
                     print(f"{key} = {value}")
 
-        input("\nНажмите Enter для продолжения...")
+        console.print_prompt("\n" + i18n.t("common.press_enter"))
+        print()
 
     def restore_defaults(self) -> None:
         """Восстанавливает значения по умолчанию."""
         header_width = self.CONFIG_CREATION_HEADER_WIDTH_60
-        print("\n" + "=" * header_width)
-        print(" ВОССТАНОВЛЕНИЕ НАСТРОЕК ПО УМОЛЧАНИЮ")
-        print("=" * header_width)
+        console.print_section(i18n.t("config.defaults.title"), width=header_width)
 
-        confirm = (input(
-            "\n[!]  ВНИМАНИЕ: Все ваши настройки будут сброшены к значениям по умолчанию."
-            "\nПродолжить? (y/N): ").strip().lower())
+        console.print_warning(i18n.t("config.defaults.warning"))
+        confirm = console.print_prompt(i18n.t("config.defaults.confirm")).strip().lower()
+        print()
 
-        if confirm in ['y', 'yes', 'да']:
+        if confirm in ['y', 'yes', 'д', 'да']:
             # Заменяем текущую конфигурацию на дефолтную
             self.config = configparser.ConfigParser()
             for section, options in self.default_config.items():
                 self.config[section] = {}
                 for key, value in options.items():
                     # Сохраняем пути как относительные для читаемости
-                    if any(x in key.lower() for x in ['path', 'dir', 'file']):
+                    if _is_path_option(section, key):
                         self.config[section][key] = self.denormalize_path(str(value))
                     else:
                         self.config[section][key] = str(value)
 
-            print("\n[✓] Конфигурация сброшена к значениям по умолчанию!")
-            print("   Не забудьте сохранить изменения (пункт 6 в меню редактирования).")
+            console.print_success(i18n.t("config.defaults.done"))
+            console.print_note(i18n.t("config.defaults.save_hint"))
         else:
-            print("Отмена операции.")
+            console.print_info(i18n.t("config.defaults.cancelled"))
 
     def toggle_path_mode(self) -> None:
-        """Переключает режим отображения путей."""
+        """Переключает режим отображения путей (не меняя рабочие абсолютные пути)."""
         try:
-            current_mode = self.config.getboolean('SETTINGS', 'use_relative_paths', fallback=False)
+            current_mode = self.is_relative_display_enabled()
             new_mode = not current_mode
 
             self.config['SETTINGS']['use_relative_paths'] = 'yes' if new_mode else 'no'
 
-            print(f"\n[✓] Режим отображения путей изменен.")
-            print(f"   Теперь пути будут отображаться как: {'ОТНОСИТЕЛЬНЫЕ' if new_mode else 'АБСОЛЮТНЫЕ'}")
-            print(f"   Изменение вступит в силу после сохранения и перезагрузки конфигурации.")
+            console.print_success(i18n.t("config.path_mode.changed"))
+            mode_name = (i18n.t("config.mode.relative") if new_mode
+                         else i18n.t("config.mode.absolute"))
+            console.print_note(i18n.t("config.path_mode.now", mode=mode_name))
+            console.print_note(i18n.t("config.path_mode.save_reload"))
 
         except Exception as e:
-            print(f"[X] Ошибка при изменении режима: {e}")
+            console.print_error(i18n.t("config.path_mode.error", error=e))
+
+    def toggle_language(self) -> None:
+        """Переключает язык интерфейса между English и Russian."""
+        try:
+            current = self.get_language()
+            new_language = 'ru' if current == 'en' else 'en'
+            if 'SETTINGS' not in self.config:
+                self.config['SETTINGS'] = {}
+            self.config['SETTINGS']['language'] = new_language
+            i18n.set_language(new_language)
+            console.print_success(i18n.t("config.language.changed",
+                                         language=i18n.language_name(new_language)))
+            console.print_note(i18n.t("config.language.save_hint"))
+        except Exception as e:
+            console.print_error(i18n.t("config.edit.error", error=e))
 
     def get_all_settings(self) -> Dict[str, Dict[str, str]]:
         """Возвращает все настройки в виде словаря."""
@@ -605,7 +664,7 @@ config_manager = ConfigManager()
 
 # Функции для удобного доступа к конфигурации
 def get_config_value(section: str, option: str) -> str:
-    """Получить значение из конфигурации."""
+    """Получить значение из конфигурации (пути — всегда абсолютные)."""
     return config_manager.get_path(section, option)
 
 
@@ -632,4 +691,3 @@ def create_directories() -> None:
 # Автоматически загружаем конфигурацию при импорте модуля (если файл уже есть)
 if os.path.exists(config_manager.config_path):
     load_config()
-create_directories()
