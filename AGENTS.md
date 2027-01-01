@@ -66,7 +66,7 @@ python main.py            # запуск утилиты
 - M1 закрыт; M2 выполнен: ElementTree, CLI без конфига, относительные `<location>`,
   `examples/`, README EN/RU со скриншотом, release-workflow `.github/workflows/release.yml`.
 - M3: T3.1 (репозиторий `awerty1/xspf-playlist-tool`, description, topics) и
-  T3.2 (Release v1.0.0 с exe) выполнены. T3.3 (анонсы) отложена.
+  T3.2 (Release v1.0.0 с exe) выполнены. T3.3 (анонсы) решено не делать.
 - M4 выполнен: `console.py` (единые цвета/ASCII, автоотключение в не-TTY и при `NO_COLOR`),
   `i18n.py` (язык по умолчанию `en`, `language = en|ru`), отображение путей вынесено в
   `get_display_path()`, добавлены CLI-подкоманды `argparse` (`--lang`, `--no-color`,
@@ -74,6 +74,9 @@ python main.py            # запуск утилиты
 - Release-workflow собирает exe на Windows и zip `XSPF_Playlist_Tool-windows.zip`
   (exe + README/LICENSE/`config_example.ini`); `main.spec` не должен ссылаться на файлы,
   которых нет в чистом клоне (это проверяет `tests/test_main_spec.py`).
+- Release v1.1.0 опубликован (тег `v1.1.0` на `main`); CI запускается по `push`
+  и `workflow_dispatch` (без дублирующего `pull_request`), разделён на `test`
+  (Ubuntu/Windows) и `test-macos` (`max-parallel: 1`), настроен `concurrency`.
 
 ## Definition of Done
 1. Поведение покрыто тестом (или изменён существующий).
