@@ -79,8 +79,10 @@
   `examples/music/` с вложенной `album/`, пошаговый сценарий «до/после» в
   `examples/README.md` (анализ → `directory_path = examples/music` → умная замена →
   повторный анализ). Тест: `tests/test_examples.py`.
-- [ ] **T2.5 README** — `README.md` (EN, основной) + `README.ru.md` (RU), скриншот/asciinema-гифка,
-  бейджи CI и лицензии, «3 команды для запуска», ссылка на Releases, пометка про stdlib.
+- [x] **T2.5 README** — `README.md` (EN, основной) + `README.ru.md` (RU) со ссылками-переключателями
+  языка вверху; скриншот `docs/screenshot.svg`; бейджи CI, MIT и Python 3.11+; раздел
+  «3 команды для запуска»; ссылка на Releases (exe); пометка про stdlib;
+  описаны возможности, CLI, меню, результаты, XSPF/конфигурация и разработка.
 - [ ] **T2.6 Сборка exe** — GitHub Actions: артефакт `.exe` по тегу и прикрепление в Release.
 
 ## M3. Публикация (🟢)

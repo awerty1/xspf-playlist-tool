@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640" role="img" aria-label="XSPF Playlist Tool console demo">
+  <rect x="0.5" y="0.5" width="959" height="639" rx="12" fill="#0d1117" stroke="#30363d"/>
+  <path d="M0.5 12.5 A12 12 0 0 1 12.5 0.5 H947.5 A12 12 0 0 1 959.5 12.5 V38 H0.5 Z" fill="#161b22"/>
+  <line x1="0.5" y1="38" x2="959.5" y2="38" stroke="#30363d"/>
+  <circle cx="22" cy="19" r="6" fill="#ff5f56"/>
+  <circle cx="42" cy="19" r="6" fill="#ffbd2e"/>
+  <circle cx="62" cy="19" r="6" fill="#27c93f"/>
+  <text x="480" y="24" text-anchor="middle" font-family="'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="12" fill="#8b949e">XSPF Playlist Tool — demo</text>
+
+  <g font-family="'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="14" xml:space="preserve">
+    <text x="32" y="76" fill="#7ee787">$ <tspan fill="#c9d1d9">python main.py examples/playlist_demo.xspf</tspan></text>
+
+    <text x="32" y="122" fill="#39c5cf">========================================================</text>
+    <text x="32" y="145" fill="#39c5cf" font-weight="bold">         XSPF PLAYLIST TOOL</text>
+    <text x="32" y="168" fill="#39c5cf">========================================================</text>
+    <text x="32" y="191" fill="#8b949e">Версия: 1.0</text>
+
+    <text x="32" y="237" fill="#39c5cf">Основной плейлист: <tspan fill="#c9d1d9">examples/playlist_demo.xspf</tspan> <tspan fill="#3fb950">✓</tspan></text>
+
+    <text x="32" y="283" fill="#ffd33d" font-weight="bold">Выберите вариант (0-9): <tspan fill="#c9d1d9">1</tspan></text>
+
+    <text x="32" y="329" fill="#39c5cf">========================================================</text>
+    <text x="32" y="352" fill="#39c5cf" font-weight="bold">РЕЗУЛЬТАТЫ АНАЛИЗА: playlist_demo.xspf</text>
+    <text x="32" y="375" fill="#39c5cf">========================================================</text>
+
+    <text x="32" y="421" fill="#ffd33d" font-weight="bold">[!] СЛОМАННЫЕ ССЫЛКИ (3):</text>
+
+    <text x="32" y="467" fill="#f85149">   1. C:/old/library/song_one.mp3</text>
+    <text x="32" y="490" fill="#f85149">   2. C:/old/library/Artist - Song Two.mp3</text>
+    <text x="32" y="513" fill="#f85149">   3. C:/old/library/album/song three &amp; more.flac</text>
+
+    <text x="32" y="559" fill="#3fb950">[✓] РАБОЧАЯ ССЫЛКА (1): .../examples/music/relative_working.mp3</text>
+
+    <text x="32" y="605" fill="#8b949e">Отчет сохранен: broken_links/broken_links.txt</text>
+  </g>
+</svg>
