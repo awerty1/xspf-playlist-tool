@@ -220,6 +220,19 @@ def test_analyze_playlist_with_broken(sample_playlist_file, mock_config_paths, c
     assert "РАБОЧИЕ ССЫЛКИ (2):" in content
 
 
+def test_analyze_playlist_creates_unique_report_names(sample_playlist_file, mock_config_paths, capsys):
+    """Повторный анализ не перезаписывает предыдущий отчёт."""
+    analyze_playlist(str(sample_playlist_file))
+    saved = mock_config_paths['saved_file']
+    assert saved.exists()
+    first_content = saved.read_text(encoding='utf-8')
+
+    analyze_playlist(str(sample_playlist_file))
+    second = saved.with_name(f"{saved.stem}_1{saved.suffix}")
+    assert second.exists()
+    assert saved.read_text(encoding='utf-8') == first_content
+
+
 def test_analyze_playlist_file_not_found(mock_config_paths, capsys):
     """Проверяет обработку отсутствующего файла плейлиста."""
     # ВАЖНО: analyze_playlist НЕ проверяет os.path.exists(playlist_path) до read_playlist
@@ -277,6 +290,20 @@ def test_replace_path_simple_success(sample_playlist_file, mock_config_paths, ca
             'file:///' + new_base.replace('/', '\\') + '\\')
         # Имена файлов должны сохраниться: exists.mp3, missing.flac, another exists.mp3
         assert any(x in loc for x in ['.mp3', '.flac'])
+
+
+def test_replace_path_simple_creates_unique_names(sample_playlist_file, mock_config_paths, capsys):
+    """Повторная простая замена не перезаписывает предыдущий отредактированный плейлист."""
+    replace_path_simple(str(sample_playlist_file), "/music/one")
+    replace_path_simple(str(sample_playlist_file), "/music/two")
+
+    edited_dir = mock_config_paths['playlists_edited_dir']
+    first = edited_dir / "playlist_siedited.xspf"
+    second = edited_dir / "playlist_siedited_1.xspf"
+    assert first.exists()
+    assert second.exists()
+    assert "/music/one/" in first.read_text(encoding='utf-8')
+    assert "/music/two/" in second.read_text(encoding='utf-8')
 
 
 def test_replace_path_simple_source_not_found(mock_config_paths, capsys):
@@ -382,6 +409,23 @@ def test_replace_path_smart_nothing_found_does_not_create_playlist(
     assert "Отсутствующие файлы: 3" in report
 
 
+def test_replace_path_smart_report_gets_unique_name(
+        sample_playlist_file, mock_config_paths, capsys, monkeypatch, tmp_path):
+    """Отчёт о ненайденных файлах не перезаписывается при повторном запуске."""
+    search_root = tmp_path / "empty_music"
+    search_root.mkdir()
+    monkeypatch.setattr('playlist_analyzer.find_file_in_directory', lambda filename, directory: [])
+
+    not_found_path = mock_config_paths['not_found']
+    replace_path_smart(str(sample_playlist_file), str(search_root), str(not_found_path))
+    replace_path_smart(str(sample_playlist_file), str(search_root), str(not_found_path))
+
+    assert not_found_path.exists()
+    assert not_found_path.with_name(
+        f"{not_found_path.stem}_1{not_found_path.suffix}"
+    ).exists()
+
+
 def test_replace_path_smart_with_duplicates(sample_playlist_file, mock_config_paths, capsys, monkeypatch, tmp_path):
     """Проверяет обработку дубликатов при умной замене."""
     search_root = tmp_path / "duplib"
@@ -480,6 +524,40 @@ def test_checkin_xspf_diff_identical(tmp_path, mock_config_paths, capsys):
 
 
 # ---- Тесты для create_new_file_with_diff ----
+
+def test_checkin_xspf_diff_creates_unique_reports_and_uses_latest_manifest(
+        tmp_path, mock_config_paths, capsys):
+    """Повторный diff создаёт xspf_diff_1.txt/json; create берёт самый свежий манифест."""
+    playlist1 = tmp_path / "p1.xspf"
+    playlist2 = tmp_path / "p2.xspf"
+    _write_playlist(playlist1, ["file:///C:/music/song1.mp3"])
+    _write_playlist(playlist2, ["file:///C:/music/song2.mp3"])
+
+    diff_base = mock_config_paths['xspf_diff']
+    checkin_xspf_diff(str(playlist1), str(playlist2), str(diff_base))
+    assert diff_base.exists()
+    assert diff_base.with_suffix('.json').exists()
+
+    _write_playlist(playlist2, [
+        "file:///C:/music/song2.mp3",
+        "file:///C:/music/song3.mp3",
+    ])
+    checkin_xspf_diff(str(playlist1), str(playlist2), str(diff_base))
+
+    second_report = diff_base.with_name(f"{diff_base.stem}_1{diff_base.suffix}")
+    second_manifest = second_report.with_suffix('.json')
+    assert second_report.exists()
+    assert second_manifest.exists()
+
+    output_playlist = tmp_path / "from_diff.xspf"
+    create_new_file_with_diff(str(diff_base), str(output_playlist))
+
+    content = output_playlist.read_text(encoding='utf-8')
+    locations = re.findall(r'<location>(.*?)</location>', content, re.IGNORECASE)
+    assert any("song1.mp3" in loc for loc in locations)
+    assert any("song2.mp3" in loc for loc in locations)
+    assert any("song3.mp3" in loc for loc in locations)
+
 
 def test_create_new_file_with_diff_success(tmp_path, mock_config_paths, capsys, monkeypatch):
     """Проверяет создание плейлиста из JSON-манифеста различий."""

@@ -25,6 +25,9 @@ Information about duplicate files is written to the file `file_not_found.txt`.
 4. For "checking 2 files XSPF for difference" will create `xspf_diff.txt` file with report.
 5. For "create a new file with new files by difference" will create `diff_playlist.xspf` playlist.
 
+Existing reports and playlists are never overwritten: if the target file already exists, a `_1`, `_2`, ... suffix is 
+added (for example, `xspf_diff.txt` -> `xspf_diff_1.txt`).
+
 
 # Project structure
 ```chatinput
@@ -90,6 +93,8 @@ xspf_playlist_tool/
 3.  Для **"умной замены путей"** создаётся новый плейлист с добавлением `_smedited` к имени файла (например, `playlist_smedited.xspf`). Также создаётся файл отчёта `files_not_found.txt`, содержащий список файлов, которые не были найдены, и информацию о дубликатах.
 4.  Для **"сравнения двух XSPF-файлов"** создаётся файл отчёта `xspf_diff.txt`, содержащий различия.
 5.  Для **"создания нового плейлиста из различий"** создаётся новый XSPF-файл (например, `diff_playlist.xspf`) на основе данных из `xspf_diff.txt`.
+
+Существующие отчёты и плейлисты не перезаписываются: если файл с таким именем уже есть, к имени добавляется суффикс `_1`, `_2`, ... (например, `xspf_diff.txt` → `xspf_diff_1.txt`).
 
 ## Структура проекта
 ```chatinput

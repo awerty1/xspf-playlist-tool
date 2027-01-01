@@ -31,6 +31,24 @@ def get_file_path_and_filename_wo_ext(path: str) -> Tuple[str, str]:
     return directory, filename_wo_ext
 
 
+def get_unique_path(file_path: str) -> str:
+    """
+    Вернуть путь, не занятый существующим файлом или папкой.
+    Если file_path свободен, возвращается он же; иначе добавляется суффикс
+    _1, _2, ... перед расширением: report.txt -> report_1.txt -> report_2.txt.
+    """
+    if not os.path.lexists(file_path):
+        return file_path
+
+    base, ext = os.path.splitext(file_path)
+    counter = 1
+    while True:
+        candidate = f"{base}_{counter}{ext}"
+        if not os.path.lexists(candidate):
+            return candidate
+        counter += 1
+
+
 def generate_multiplied_separator_line(separator: str, length: int) -> str:
     """Сгенерировать строку-разделитель заданной длины."""
     return separator * length

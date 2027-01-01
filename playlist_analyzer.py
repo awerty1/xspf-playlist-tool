@@ -21,6 +21,7 @@ from utils import (
     find_file_in_directory,
     get_file_path_and_filename_wo_ext,
     get_filename,
+    get_unique_path,
     read_playlist,
     write_xspf_footer,
     write_xspf_header,
@@ -47,6 +48,51 @@ def _encode_location(path: str) -> str:
 def get_diff_manifest_path(diff_output_path: str) -> str:
     """Возвращает путь к JSON-манифесту различий рядом с текстовым отчётом."""
     return os.path.splitext(diff_output_path)[0] + '.json'
+
+
+def _get_unique_diff_output_path(diff_output_path: str) -> str:
+    """Подбирает свободное имя для пары «текстовый отчёт + JSON-манифест»."""
+    candidate = diff_output_path
+    base, ext = os.path.splitext(diff_output_path)
+    counter = 0
+    while (os.path.lexists(candidate)
+           or os.path.lexists(get_diff_manifest_path(candidate))):
+        counter += 1
+        candidate = f"{base}_{counter}{ext}"
+    return candidate
+
+
+def _find_latest_diff_manifest(diff_file_path: str) -> str | None:
+    """Находит JSON-манифест последнего сравнения (xspf_diff.json, xspf_diff_1.json, ...)."""
+    directory = os.path.dirname(diff_file_path) or '.'
+    if not os.path.isdir(directory):
+        return None
+
+    base_name = os.path.splitext(os.path.basename(diff_file_path))[0]
+    pattern = re.compile(rf'^{re.escape(base_name)}(?:_(\d+))?\.json$')
+    best_path = None
+    best_key = (-1, -1.0, '')
+
+    try:
+        entries = list(os.scandir(directory))
+    except OSError:
+        return None
+
+    for entry in entries:
+        match = pattern.match(entry.name)
+        if not match or not entry.is_file():
+            continue
+        suffix = int(match.group(1)) if match.group(1) else 0
+        try:
+            mtime = entry.stat().st_mtime
+        except OSError:
+            mtime = 0.0
+        key = (suffix, mtime, entry.name)
+        if key > best_key:
+            best_key = key
+            best_path = entry.path
+
+    return best_path
 
 
 def print_progress_bar(iteration: int, total: int, prefix: str = '',
@@ -111,8 +157,8 @@ def analyze_playlist(playlist_path: str) -> None:
         stats.broken_links = len(broken_links)
         stats.working_links = len(working_links)
 
-        # Записываем отчет в файл
-        report_path = get_saved_file_path()
+        # Записываем отчет в файл (не перезаписывая существующий)
+        report_path = get_unique_path(get_saved_file_path())
         _ensure_parent_dir(report_path)
 
         with open(report_path, 'w', encoding='utf-8') as output_file:
@@ -232,7 +278,7 @@ def replace_path_simple(playlist_path: str, new_path: str) -> None:
 
         playlists_edited_dir = get_playlists_edited_dir()
         # os.path.join автоматически использует правильный разделитель для ОС
-        output_path = os.path.join(playlists_edited_dir, output_filename)
+        output_path = get_unique_path(os.path.join(playlists_edited_dir, output_filename))
 
         # Создаем директорию если её нет
         _ensure_parent_dir(output_path)
@@ -406,7 +452,7 @@ def replace_path_smart(playlist_path: str, directory_path: str, not_found_path: 
         output_filename = f"{filename_wo_ext}_smedited.xspf"
 
         playlists_edited_dir = get_playlists_edited_dir()
-        output_path = os.path.join(playlists_edited_dir, output_filename)
+        output_path = get_unique_path(os.path.join(playlists_edited_dir, output_filename))
 
         with open(playlist_path, 'r', encoding='utf-8') as file:
             content = file.read()
@@ -477,7 +523,8 @@ def replace_path_smart(playlist_path: str, directory_path: str, not_found_path: 
             with open(output_path, 'w', encoding='utf-8') as output_file:
                 output_file.write(new_content)
 
-        # Отчет о ненайденных файлах
+        # Отчет о ненайденных файлах (не перезаписывая существующий)
+        not_found_path = get_unique_path(not_found_path)
         _ensure_parent_dir(not_found_path)
         with open(not_found_path, 'w', encoding='utf-8') as nf_file:
             if not_found_files:
@@ -579,6 +626,7 @@ def checkin_xspf_diff(playlist_path1: str, playlist_path2: str, diff_output_path
         }
         stats.differences_found = len(all_diffs)
 
+        diff_output_path = _get_unique_diff_output_path(diff_output_path)
         _ensure_parent_dir(diff_output_path)
         playlist1_filename = get_filename(playlist_path1)
         playlist2_filename = get_filename(playlist_path2)
@@ -674,12 +722,12 @@ def create_new_file_with_diff(diff_file_path: str, output_playlist_path: str) ->
     stats.start_operation("Создание плейлиста из различий")
 
     try:
-        manifest_path = get_diff_manifest_path(diff_file_path)
-        if not os.path.exists(manifest_path):
+        manifest_path = _find_latest_diff_manifest(diff_file_path)
+        if manifest_path is None:
             if not os.path.exists(diff_file_path):
                 print(f"[X] Файл не найден: {diff_file_path}")
             else:
-                print(f"[X] Манифест различий не найден: {manifest_path}")
+                print(f"[X] Манифест различий не найден: {get_diff_manifest_path(diff_file_path)}")
             print(f"   Сначала выполните пункт 4 (сравнение плейлистов).")
             return
 
@@ -703,6 +751,7 @@ def create_new_file_with_diff(diff_file_path: str, output_playlist_path: str) ->
 
         print(f"Создание плейлиста из {len(file_paths)} треков...")
 
+        output_playlist_path = get_unique_path(output_playlist_path)
         _ensure_parent_dir(output_playlist_path)
         with open(output_playlist_path, 'w', encoding='utf-8') as xspf_file:
             write_xspf_header(xspf_file)
@@ -776,6 +825,7 @@ def merge_playlists(playlist_path1: str, playlist_path2: str, output_playlist_pa
         unique_locations_list = list(dict.fromkeys(decoded_locations))
         duplicates_count = len(decoded_locations) - len(unique_locations_list)
 
+        output_playlist_path = get_unique_path(output_playlist_path)
         _ensure_parent_dir(output_playlist_path)
         with open(output_playlist_path, 'w', encoding='utf-8') as output_file:
             write_xspf_header(output_file)

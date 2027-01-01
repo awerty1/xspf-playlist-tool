@@ -36,16 +36,20 @@
   `print` в `main.py` заменён на `ui.print_simple`. Тесты: `tests/test_config_manager.py`.
 - [x] **T1.5 Simple replace: кодирование имён** — имена файлов декодируются и заново
   URL-кодируются (`%20`, `%27`), умная замена разбирает путь через `clean_file_path`.
-- [x] **T1.6 Тесты** — 25 тестов: merge, diff, JSON-манифест, конфиг, кодирование путей,
-  пропуск создания плейлиста при пустой умной замене.
+- [x] **T1.6 Тесты** — 32 теста: merge, diff, JSON-манифест, конфиг, кодирование путей,
+  уникальные имена отчётов, пропуск создания плейлиста при пустой умной замене.
 - [x] **T1.8 Кодировка консоли в exe** — `main.py` принудительно включает UTF-8 для
   stdout/stderr (`reconfigure`), чтобы символы `✓`/эмодзи не роняли программу при
   перенаправленном выводе в Windows. Проверено на собранном exe.
 - [x] **T1.9 Умная замена без находок** — если не найден ни один файл, новый плейлист
   `_smedited.xspf` не создаётся (пути не изменились), отчёт `files_not_found.txt`
   по-прежнему пишется. Тест: `test_replace_path_smart_nothing_found_does_not_create_playlist`.
-- [ ] **T1.7 Уникальные имена отчётов** — не перезаписывать молча существующие отчёты/плейлисты
-  (суффикс `_1`, `_2` или дата). Решить, нужно ли.
+- [x] **T1.7 Уникальные имена отчётов** — существующие отчёты и плейлисты не перезаписываются:
+  свободное имя получает суффикс `_1`, `_2` (`utils.get_unique_path`). Для diff пара
+  `xspf_diff*.txt` + `.json` именуется согласованно, `create_new_file_with_diff` берёт
+  самый свежий манифест. Тесты: `tests/test_utils.py`, `test_analyze_playlist_creates_unique_report_names`,
+  `test_replace_path_simple_creates_unique_names`, `test_replace_path_smart_report_gets_unique_name`,
+  `test_checkin_xspf_diff_creates_unique_reports_and_uses_latest_manifest`.
 
 ## M2. Надёжность и UX (🟡)
 - [ ] **T2.1 XSPF на ElementTree** — чтение/правка `<location>` через XML-дерево,
