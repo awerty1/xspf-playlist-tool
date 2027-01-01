@@ -65,6 +65,7 @@ python main.py            # запуск утилиты
   `examples/`, README EN/RU со скриншотом, release-workflow `.github/workflows/release.yml`.
 - Эпик M3 начат: T3.1 — ссылки в README переведены на `awerty1/xspf-playlist-tool`;
   переименование репозитория и метаданные GitHub настраиваются вручную.
+  T3.3 (анонсы) отложена: UI русский, проект сырой. Остаётся T3.2 — Release v1.0.0.
 
 ## Definition of Done
 1. Поведение покрыто тестом (или изменён существующий).
