@@ -13,9 +13,6 @@ datas = [
     ('config_manager.py', '.'),
     ('LICENSE', '.'),
     ('README.md', '.'),
-    ('playlists/.gitkeep', 'playlists'),
-    ('playlists_edited/.gitkeep', 'playlists_edited'),
-    ('broken_links/.gitkeep', 'broken_links'),
 ]
 
 a = Analysis(
