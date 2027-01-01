@@ -41,6 +41,8 @@ XSPF_Playlist_Tool.exe path/to/playlist.xspf
 
 The first playlist becomes the main playlist and the optional second one becomes the second playlist for the current session; the usual interactive menu opens.
 
+See [`examples/`](examples/README.md) for a ready demo playlist and a step-by-step before/after scenario.
+
 
 # Project structure
 ```chatinput
@@ -121,6 +123,8 @@ XSPF_Playlist_Tool.exe path/to/playlist.xspf
 ```
 
 Первый плейлист становится основным, необязательный второй — вторым плейлистом на время сеанса; после этого открывается обычное интерактивное меню.
+
+Готовый демо-плейлист и пошаговый сценарий «до/после» — в [`examples/`](examples/README.md).
 
 ## Структура проекта
 ```chatinput

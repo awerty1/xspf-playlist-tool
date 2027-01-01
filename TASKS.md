@@ -36,9 +36,10 @@
   `print` в `main.py` заменён на `ui.print_simple`. Тесты: `tests/test_config_manager.py`.
 - [x] **T1.5 Simple replace: кодирование имён** — имена файлов декодируются и заново
   URL-кодируются (`%20`, `%27`), умная замена разбирает путь через `clean_file_path`.
-- [x] **T1.6 Тесты** — 47 тестов: merge, diff, JSON-манифест, конфиг, кодирование путей,
+- [x] **T1.6 Тесты** — 48 тестов: merge, diff, JSON-манифест, конфиг, кодирование путей,
   уникальные имена отчётов, пропуск создания плейлиста при пустой умной замене,
-  XML/namespace/CDATA/сущности, CLI-аргументы (один и два плейлиста), относительные `<location>`.
+  XML/namespace/CDATA/сущности, CLI-аргументы (один и два плейлиста), относительные `<location>`,
+  демо-примеры (`examples/`).
 - [x] **T1.8 Кодировка консоли в exe** — `main.py` принудительно включает UTF-8 для
   stdout/stderr (`reconfigure`), чтобы символы `✓`/эмодзи не роняли программу при
   перенаправленном выводе в Windows. Проверено на собранном exe.
@@ -73,7 +74,11 @@
   `test_analyze_playlist_handles_relative_locations`,
   `test_checkin_xspf_diff_resolves_relative_locations`,
   `test_is_absolute_file_path_cross_platform`.
-- [ ] **T2.4 examples/** — демо-плейлист и папка с «музыкой», пошаговый сценарий до/после.
+- [x] **T2.4 examples/** — `examples/playlist_demo.xspf` (3 битые ссылки + рабочая
+  относительная, пробелы/`&` в именах, `title`/`duration`/`extension`), папка-заглушка
+  `examples/music/` с вложенной `album/`, пошаговый сценарий «до/после» в
+  `examples/README.md` (анализ → `directory_path = examples/music` → умная замена →
+  повторный анализ). Тест: `tests/test_examples.py`.
 - [ ] **T2.5 README** — `README.md` (EN, основной) + `README.ru.md` (RU), скриншот/asciinema-гифка,
   бейджи CI и лицензии, «3 команды для запуска», ссылка на Releases, пометка про stdlib.
 - [ ] **T2.6 Сборка exe** — GitHub Actions: артефакт `.exe` по тегу и прикрепление в Release.

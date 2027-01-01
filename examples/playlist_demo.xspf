@@ -1,0 +1,40 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<playlist xmlns="http://xspf.org/ns/0/"
+          xmlns:vlc="https://www.videolan.org/vlc/playlist/ns/0/"
+          version="1">
+  <title>XSPF Playlist Tool demo</title>
+  <trackList>
+    <track>
+      <location>file:///C:/old/library/song_one.mp3</location>
+      <title>Song One</title>
+      <duration>180000</duration>
+      <extension application="https://www.videolan.org/vlc/playlist/0">
+        <vlc:id>0</vlc:id>
+      </extension>
+    </track>
+    <track>
+      <location>file:///C:/old/library/Artist%20-%20Song%20Two.mp3</location>
+      <title>Artist - Song Two</title>
+      <duration>214000</duration>
+      <extension application="https://www.videolan.org/vlc/playlist/0">
+        <vlc:id>1</vlc:id>
+      </extension>
+    </track>
+    <track>
+      <location>file:///C:/old/library/album/song%20three%20&amp;%20more.flac</location>
+      <title>Song Three &amp; More</title>
+      <duration>305000</duration>
+      <extension application="https://www.videolan.org/vlc/playlist/0">
+        <vlc:id>2</vlc:id>
+      </extension>
+    </track>
+    <track>
+      <location>music/relative_working.mp3</location>
+      <title>Relative Working</title>
+      <duration>200000</duration>
+      <extension application="https://www.videolan.org/vlc/playlist/0">
+        <vlc:id>3</vlc:id>
+      </extension>
+    </track>
+  </trackList>
+</playlist>
