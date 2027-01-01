@@ -367,7 +367,7 @@ def _run_interactive(playlist_paths: list[str]) -> None:
         else:
             ui.print_header()
             ui.show_message(i18n.t("main.config_not_found"), "warning")
-            ui.print_simple(i18n.t("main.creating_config"))
+            ui.show_message(i18n.t("main.creating_config"), "info")
 
             try:
                 config_manager.create_default_config()
@@ -375,8 +375,8 @@ def _run_interactive(playlist_paths: list[str]) -> None:
                 i18n.set_language(config_manager.get_language())
                 update_paths_from_config()
                 ui.show_message(i18n.t("main.config_created"), "success")
-                ui.print_simple("\n" + i18n.t("main.use_item_zero_settings"))
-                ui.print_simple(i18n.t("main.paths_converted_absolute"))
+                ui.show_message(i18n.t("main.use_item_zero_settings"), "info")
+                ui.show_message(i18n.t("main.paths_converted_absolute"), "info")
             except Exception as ex:
                 ui.show_message(
                     i18n.t("main.config_create_error", error=ex),
@@ -431,8 +431,10 @@ def _run_interactive(playlist_paths: list[str]) -> None:
                     i18n.t("main.op.simple.desc"),
                 )
                 if os.path.exists(get_first_playlist_path()):
-                    ui.print_simple("\n" + i18n.t("main.using_replacement_path",
-                                                   path=get_new_path()))
+                    ui.show_message(
+                        i18n.t("main.using_replacement_path", path=get_new_path()),
+                        "info",
+                    )
                     replace_path_simple(get_first_playlist_path(), get_new_path())
                 else:
                     ui.show_message(
@@ -475,9 +477,11 @@ def _run_interactive(playlist_paths: list[str]) -> None:
                 else:
                     ui.show_message(i18n.t("main.one_or_both_not_found_colon"), "error")
                     if not os.path.exists(get_first_playlist_path()):
-                        ui.print_simple(f"  - {get_first_playlist_path()}")
+                        print(console.colorize(f"  - {get_first_playlist_path()}",
+                                               console.Style.ERROR))
                     if not os.path.exists(get_second_playlist_path()):
-                        ui.print_simple(f"  - {get_second_playlist_path()}")
+                        print(console.colorize(f"  - {get_second_playlist_path()}",
+                                               console.Style.ERROR))
 
             elif choice == 5:
                 ui.show_operation_header(
@@ -501,9 +505,11 @@ def _run_interactive(playlist_paths: list[str]) -> None:
                 else:
                     ui.show_message(i18n.t("main.one_or_both_not_found"), "error")
                     if not os.path.exists(first_playlist_path):
-                        ui.print_simple(f"  - {first_playlist_path}")
+                        print(console.colorize(f"  - {first_playlist_path}",
+                                               console.Style.ERROR))
                     if not os.path.exists(second_playlist_path):
-                        ui.print_simple(f"  - {second_playlist_path}")
+                        print(console.colorize(f"  - {second_playlist_path}",
+                                               console.Style.ERROR))
 
             elif choice == 7:
                 ui.show_operation_header(
@@ -552,7 +558,7 @@ def _run_interactive(playlist_paths: list[str]) -> None:
 
         except KeyboardInterrupt:
             ui.print_empty_line()
-            ui.print_simple(ui.color_text(i18n.t("main.interrupted"), sc.Color.YELLOW))
+            console.print_info(i18n.t("main.interrupted"))
             sys.exit(0)
         except Exception as ex:
             ui.show_message(i18n.t("main.error_occurred", error=ex), "error")
@@ -622,7 +628,7 @@ if __name__ == "__main__":
             sys.exit(exit_code)
     except KeyboardInterrupt:
         ui.print_empty_line()
-        ui.print_simple(ui.color_text(i18n.t("main.interrupted"), sc.Color.YELLOW))
+        console.print_info(i18n.t("main.interrupted"))
         sys.exit(0)
     except Exception as e:
         ui.print_empty_line()

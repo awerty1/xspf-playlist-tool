@@ -28,9 +28,8 @@ MAX_BROKEN_LINKS_TO_SHOW_FULL = 5
 NUMBER_OF_TRACKS_TO_SHOW = 5
 MAX_REPLACEMENT_EXAMPLES = 3
 
-# Интервалы обновления прогресса
-ANALYSIS_PROGRESS_UPDATE_INTERVAL = 5
-SMART_REPLACE_PROGRESS_UPDATE_INTERVAL = 5
+# Максимальное число обновлений прогресс-бара на операцию
+PROGRESS_MAX_UPDATES = 100
 
 # Максимальные значения для консоли
 MAX_CONSOLE_WIDTH = 120

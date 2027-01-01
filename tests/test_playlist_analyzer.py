@@ -9,6 +9,8 @@ from pathlib import Path
 # Импортируем тестируемый модуль и его зависимости
 from playlist_analyzer import (
     print_progress_bar,
+    _progress_step,
+    _update_progress,
     analyze_playlist,
     replace_path_simple,
     replace_path_smart,
@@ -166,6 +168,25 @@ def test_print_progress_bar(capsys):
             assert captured.out.endswith('\r')
 
 
+def test_progress_updates_are_limited_for_large_operations(capsys):
+    """Для больших списков прогресс-бар перерисовывается не чаще ~100 раз."""
+    total = 10_000
+    step = _progress_step(total)
+    for i in range(total):
+        _update_progress(i, total, step, 'analyzer.merge.progress_prefix')
+    out = capsys.readouterr().out
+    assert out.count("Объединение плейлистов:") <= 100
+    assert "100.0%" in out
+    assert f"{total}/{total}" in out
+
+
+def test_progress_step_is_one_for_small_lists():
+    assert _progress_step(1) == 1
+    assert _progress_step(3) == 1
+    assert _progress_step(100) == 1
+    assert _progress_step(10_000) == 100
+
+
 # ---- Тесты для analyze_playlist ----
 
 def test_analyze_playlist_all_working(sample_playlist_file, mock_config_paths, capsys, monkeypatch):
@@ -292,6 +313,22 @@ def test_replace_path_simple_success(sample_playlist_file, mock_config_paths, ca
             'file:///' + new_base.replace('/', '\\') + '\\')
         # Имена файлов должны сохраниться: exists.mp3, missing.flac, another exists.mp3
         assert any(x in loc for x in ['.mp3', '.flac'])
+
+
+def test_replace_path_simple_counts_existing_and_broken_links(
+    sample_playlist_file, mock_config_paths, capsys, tmp_path
+):
+    """Статистика после замены отражает реальное наличие файлов по новым путям."""
+    new_base = tmp_path / "new_music"
+    new_base.mkdir()
+    (new_base / "exists.mp3").write_text("data", encoding="utf-8")
+    (new_base / "another exists.mp3").write_text("data", encoding="utf-8")
+
+    replace_path_simple(str(sample_playlist_file), str(new_base))
+
+    captured = capsys.readouterr()
+    assert "Сломанных ссылок: 1" in captured.out
+    assert "Рабочих ссылок: 2" in captured.out
 
 
 def test_replace_path_simple_creates_unique_names(sample_playlist_file, mock_config_paths, capsys):
@@ -659,6 +696,8 @@ def test_merge_playlists_preserves_order_and_deduplicates(tmp_path, capsys, monk
     captured = capsys.readouterr()
     assert "Найдено дубликатов: 2" in captured.out
     assert "Найденных файлов: 3" in captured.out
+    assert "Объединение плейлистов:" in captured.out
+    assert "100.0%" in captured.out
 
     content = output.read_text(encoding='utf-8')
     locations = re.findall(r'<location>(.*?)</location>', content, re.IGNORECASE)

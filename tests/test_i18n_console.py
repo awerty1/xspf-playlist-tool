@@ -22,6 +22,39 @@ def test_missing_translation_key_returns_key():
     assert i18n.t("does.not.exist") == "does.not.exist"
 
 
+def test_t_accepts_key_as_format_argument():
+    """Параметр key не конфликтует с позиционным аргументом key функции t()."""
+    i18n.set_language("en")
+    text = i18n.t("config.param.enter_value", key="new_path")
+    assert "new_path" in text
+
+
+def test_confirm_prompt_localized():
+    i18n.set_language("en")
+    assert "(y/N)" in i18n.t("config.defaults.confirm")
+    i18n.set_language("ru")
+    assert "(д/Н)" in i18n.t("config.defaults.confirm")
+
+
+def test_config_editor_actions_ordered_with_exit_last():
+    """Пункты редактора конфига пронумерованы по порядку, выход — в конце."""
+    keys = [
+        "config.action.edit",
+        "config.action.show",
+        "config.action.toggle_language",
+        "config.action.toggle_paths",
+        "config.action.path_help",
+        "config.action.defaults",
+        "config.action.save",
+        "config.action.exit_no_save",
+    ]
+    for language in ("en", "ru"):
+        i18n.set_language(language)
+        for number, key in enumerate(keys, 1):
+            assert i18n.t(key).startswith(f"{number}. ")
+        assert "exit" in i18n.t(keys[-1]).lower() or "выйти" in i18n.t(keys[-1]).lower()
+
+
 def test_console_color_can_be_disabled_and_ignores_no_color_env(monkeypatch):
     console.set_color_enabled(False)
     try:
@@ -69,3 +102,16 @@ def test_ui_show_message_english_and_russian(capsys):
     i18n.set_language("ru")
     ui.show_message("привет", "success")
     assert "УСПЕХ" in capsys.readouterr().out
+
+
+def test_print_section_colors_rules_and_aligns_title(capsys):
+    console.set_color_enabled(True)
+    try:
+        console.print_section(" TITLE", width=10, leading_blank=False, trailing_blank=False)
+    finally:
+        console.set_color_enabled(None)
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 3
+    assert lines[0].startswith(console.Style.HEADER)
+    assert lines[2].startswith(console.Style.HEADER)
+    assert "  TITLE" in lines[1]

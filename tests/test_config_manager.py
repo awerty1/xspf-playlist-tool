@@ -70,3 +70,15 @@ def test_get_language_defaults_to_english(tmp_path):
     assert cm.get_language() == "en"
     cm.config.read_dict({"SETTINGS": {"language": "ru"}})
     assert cm.get_language() == "ru"
+
+
+def test_show_all_parameters_does_not_treat_settings_as_paths(tmp_path, monkeypatch, capsys):
+    """Параметры SETTINGS (auto_create_dirs, use_relative_paths) выводятся как есть."""
+    cm = ConfigManager(config_path=str(tmp_path / "config.ini"))
+    cm.config.read_dict(cm.default_config)
+    monkeypatch.setattr("builtins.input", lambda prompt="": "")
+    cm.show_all_parameters()
+    out = capsys.readouterr().out
+    assert "auto_create_dirs = yes" in out
+    assert "use_relative_paths = no" in out
+    assert "language = en" in out

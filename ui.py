@@ -53,9 +53,9 @@ def print_header() -> None:
     clear_screen()
 
     header_style = console.Style.HEADER
-    print(color_text("=" * sc.PROGRAM_HEADER_WIDTH, header_style))
-    print(color_text("         XSPF PLAYLIST TOOL", header_style))
-    print(color_text("=" * sc.PROGRAM_HEADER_WIDTH, header_style))
+    print(console.colorize("=" * sc.PROGRAM_HEADER_WIDTH, header_style))
+    print(console.colorize("XSPF PLAYLIST TOOL".center(sc.PROGRAM_HEADER_WIDTH), header_style))
+    print(console.colorize("=" * sc.PROGRAM_HEADER_WIDTH, header_style))
 
     current_time = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     print(color_text(
@@ -71,11 +71,8 @@ def print_header() -> None:
 
 def print_section(title: str, color: str = sc.Color.CYAN) -> None:
     """Печатает секцию с заголовком."""
-    print()
-    print(color_text("=" * sc.PROGRAM_HEADER_WIDTH, color))
-    print(color_text(f"  {title}", color + sc.Color.BOLD))
-    print(color_text("=" * sc.PROGRAM_HEADER_WIDTH, color))
-    print()
+    console.print_section(title, color or console.Style.HEADER,
+                          width=sc.PROGRAM_HEADER_WIDTH)
 
 
 def print_table(data: List[List[str]], headers: List[str] = None,
@@ -236,17 +233,22 @@ def show_operation_result(operation_name: str, result_data: dict) -> None:
 
 
 def show_message(message: str, msg_type: str = "info") -> None:
-    """Показывает сообщение."""
+    """Показывает сообщение целиком в цвете, соответствующем его типу."""
     if msg_type == "error":
-        prefix = color_text(i18n.t("ui.error_prefix"), sc.Color.RED + sc.Color.BOLD)
+        prefix = i18n.t("ui.error_prefix")
+        color = console.Style.ERROR_BOLD
     elif msg_type == "success":
-        prefix = color_text(i18n.t("ui.success_prefix"), sc.Color.GREEN + sc.Color.BOLD)
+        prefix = i18n.t("ui.success_prefix")
+        color = console.Style.SUCCESS
     elif msg_type == "warning":
-        prefix = color_text(i18n.t("ui.warning_prefix"), sc.Color.YELLOW + sc.Color.BOLD)
+        prefix = i18n.t("ui.warning_prefix")
+        color = console.Style.WARNING
     else:
-        prefix = color_text(i18n.t("ui.info_prefix"), sc.Color.CYAN + sc.Color.BOLD)
+        prefix = i18n.t("ui.info_prefix")
+        color = console.Style.INFO
 
-    print(f"\n{prefix}{message}")
+    print()
+    print(console.colorize(f"{prefix}{message}", color))
 
 
 def show_progress(current: int, total: int, prefix: str = "", suffix: str = "") -> None:
@@ -270,9 +272,11 @@ def goodbye_msg(message: str) -> None:
     current_time = datetime.datetime.now()
     formatted_time = current_time.strftime("%Y-%m-%d %H:%M:%S")
 
-    print(f"\n{message}")
-    print(i18n.t("goodbye.date_time", time=formatted_time))
-    print(color_text("=" * sc.RESULT_SEPARATOR_WIDTH, sc.Color.CYAN + sc.Color.BOLD))
+    print()
+    print(console.colorize(message, console.Style.INFO))
+    print(console.colorize(i18n.t("goodbye.date_time", time=formatted_time),
+                           console.Style.DIM))
+    console.print_rule(sc.RESULT_SEPARATOR_WIDTH)
 
 
 def print_simple(text: str) -> None:
@@ -302,21 +306,22 @@ def display_menu() -> None:
     first_display = _display_path(sc.SECTION_PATHS, sc.PARAM_FIRST_PLAYLIST)
     second_display = _display_path(sc.SECTION_PATHS, sc.PARAM_SECOND_PLAYLIST)
 
+    exists1 = os.path.exists(get_first_playlist_path())
+    exists2 = os.path.exists(get_second_playlist_path())
+
     paths_data = [
-        ("*", i18n.t("ui.main_playlist"), first_display),
-        ("*", i18n.t("ui.second_playlist"), second_display),
+        ("*", i18n.t("ui.main_playlist"), first_display, exists1),
+        ("*", i18n.t("ui.second_playlist"), second_display, exists2),
     ]
 
-    for icon, name, path in paths_data:
-        status = color_text("[OK]", sc.Color.GREEN) if os.path.exists(path) else color_text("[X]", sc.Color.RED)
+    for icon, name, path, exists in paths_data:
+        status = color_text("[OK]", sc.Color.GREEN) if exists else color_text("[X]", sc.Color.RED)
         path_display = path
         if len(path_display) > sc.MAX_PATH_DISPLAY_LENGTH:
             path_display = "..." + path_display[-sc.MAX_PATH_DISPLAY_TRUNCATED_LENGTH:]
         print(f"  {icon} {color_text(name, sc.Color.CYAN)}: {path_display} {status}")
 
     # Проверка файлов
-    exists1 = os.path.exists(get_first_playlist_path())
-    exists2 = os.path.exists(get_second_playlist_path())
 
     if not exists1 or not exists2:
         print_empty_line()

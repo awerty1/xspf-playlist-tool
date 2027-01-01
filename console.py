@@ -21,7 +21,8 @@ class Style:
     WARNING = sc.Color.YELLOW
     ERROR = sc.Color.RED
     ERROR_BOLD = sc.Color.RED + sc.Color.BOLD
-    INFO = sc.Color.CYAN
+    INFO = sc.Color.YELLOW
+    NOTE = sc.Color.YELLOW
     DIM = sc.Color.DIM
     PROMPT = sc.Color.YELLOW + sc.Color.BOLD
     RESULT_HEADER = sc.Color.GREEN + sc.Color.BOLD
@@ -92,5 +93,37 @@ def print_info(message: str) -> None:
     print(colorize(f"[i] {message}", Style.INFO))
 
 
+def print_note(message: str, indent: str = "   ") -> None:
+    """Печатает пояснение/подсказку желтым цветом без маркера."""
+    print(colorize(f"{indent}{message}", Style.NOTE))
+
+
+def print_prompt(prompt: str) -> str:
+    """Запрашивает ввод с цветным приглашением."""
+    return input(colorize(prompt, Style.PROMPT))
+
+
+def print_rule(width: int = sc.PROGRAM_HEADER_WIDTH,
+               color_code: str | None = None) -> None:
+    """Печатает горизонтальную линию из '=' нужного цвета."""
+    print(colorize("=" * width, color_code or Style.HEADER))
+
+
 def print_header_rule(width: int = sc.PROGRAM_HEADER_WIDTH) -> None:
-    print(colorize("=" * width, Style.HEADER))
+    print_rule(width, Style.HEADER)
+
+
+def print_section(title: str, color_code: str | None = None,
+                  width: int = sc.PROGRAM_HEADER_WIDTH,
+                  leading_blank: bool = True,
+                  trailing_blank: bool = True) -> None:
+    """Печатает единообразный окрашенный заголовок секции."""
+    color_code = color_code or Style.HEADER
+    title_color = color_code if sc.Color.BOLD in color_code else color_code + sc.Color.BOLD
+    if leading_blank:
+        print()
+    print(colorize("=" * width, color_code))
+    print(colorize(f"  {title.strip()}", title_color))
+    print(colorize("=" * width, color_code))
+    if trailing_blank:
+        print()

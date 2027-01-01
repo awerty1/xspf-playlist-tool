@@ -52,7 +52,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
     },
     "common.yes_examples": {
         "en": "y, yes",
-        "ru": "y, yes, да",
+        "ru": "д, да",
     },
     "goodbye.message": {
         "en": "You have successfully exited the program. Have a nice day!",
@@ -983,6 +983,10 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "en": "Both playlists are empty or contain no tracks.",
         "ru": "Оба плейлиста пусты или не содержат треков.",
     },
+    "analyzer.merge.progress_prefix": {
+        "en": "Merging playlists:",
+        "ru": "Объединение плейлистов:",
+    },
     "analyzer.merge.results": {
         "en": "MERGE RESULTS",
         "ru": "РЕЗУЛЬТАТЫ ОБЪЕДИНЕНИЯ",
@@ -1152,8 +1156,8 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "ru": "   - \\\\server\\share\\playlist.xspf",
     },
     "config.help.advice": {
-        "en": "[?] Tip: Use absolute paths for reliability!",
-        "ru": "[?] Совет: Используйте абсолютные пути для надежности!",
+        "en": "Tip: Use absolute paths for reliability!",
+        "ru": "Совет: Используйте абсолютные пути для надежности!",
     },
     "config.load_not_found": {
         "en": "Configuration file not found: {path}",
@@ -1208,8 +1212,8 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "ru": "2. Показать все параметры",
     },
     "config.action.defaults": {
-        "en": "3. Restore default settings",
-        "ru": "3. Восстановить значения по умолчанию",
+        "en": "6. Restore default settings",
+        "ru": "6. Восстановить значения по умолчанию",
     },
     "config.action.toggle_paths": {
         "en": "4. Toggle path display mode (absolute/relative)",
@@ -1220,16 +1224,16 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "ru": "5. Показать справку по формату путей",
     },
     "config.action.save": {
-        "en": "6. Save and exit",
-        "ru": "6. Сохранить и выйти",
+        "en": "7. Save and exit",
+        "ru": "7. Сохранить и выйти",
     },
     "config.action.exit_no_save": {
-        "en": "7. Exit without saving",
-        "ru": "7. Выйти без сохранения",
+        "en": "8. Exit without saving",
+        "ru": "8. Выйти без сохранения",
     },
     "config.action.toggle_language": {
-        "en": "8. Change interface language (English/Russian)",
-        "ru": "8. Сменить язык интерфейса (English/Русский)",
+        "en": "3. Change interface language (English/Russian)",
+        "ru": "3. Сменить язык интерфейса (English/Русский)",
     },
     "config.edit.choose_action": {
         "en": "Choose an action (1-8): ",
@@ -1340,20 +1344,20 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "ru": " ВОССТАНОВЛЕНИЕ НАСТРОЕК ПО УМОЛЧАНИЮ",
     },
     "config.defaults.warning": {
-        "en": "WARNING: All your settings will be reset to defaults.",
-        "ru": "ВНИМАНИЕ: Все ваши настройки будут сброшены к значениям по умолчанию.",
+        "en": "All your settings will be reset to defaults.",
+        "ru": "Все ваши настройки будут сброшены к значениям по умолчанию.",
     },
     "config.defaults.confirm": {
         "en": "Continue? (y/N): ",
-        "ru": "Продолжить? (y/N): ",
+        "ru": "Продолжить? (д/Н): ",
     },
     "config.defaults.done": {
         "en": "Configuration reset to defaults!",
         "ru": "Конфигурация сброшена к значениям по умолчанию!",
     },
     "config.defaults.save_hint": {
-        "en": "Do not forget to save changes (option 6 in the edit menu).",
-        "ru": "Не забудьте сохранить изменения (пункт 6 в меню редактирования).",
+        "en": "Do not forget to save changes (option 7 in the edit menu).",
+        "ru": "Не забудьте сохранить изменения (пункт 7 в меню редактирования).",
     },
     "config.defaults.cancelled": {
         "en": "Operation cancelled.",
@@ -1556,7 +1560,7 @@ def language_name(language: str | None = None) -> str:
     return t(f"config.language.{code}")
 
 
-def t(key: str, **kwargs: Any) -> str:
+def t(key: str, /, **kwargs: Any) -> str:
     """Возвращает переведённую строку по ключу и подставляет параметры."""
     entry = _MESSAGES.get(key)
     if entry is None:

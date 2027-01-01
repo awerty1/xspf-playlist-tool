@@ -246,13 +246,11 @@ class Statistics:
         try:
             duration = self.end_time - self.start_time
 
-            separator_line = generate_multiplied_separator_line(sc.STATS_SEPARATOR_CHAR,
-                                                                sc.STATS_SEPARATOR_LENGTH)
-            print(f"\n{separator_line}")
-            print(console.colorize(
-                i18n.t("stats.title", name=self.operation_name), console.Style.HEADER
-            ))
-            print(f"{separator_line}")
+            console.print_section(
+                i18n.t("stats.title", name=self.operation_name),
+                width=sc.STATS_SEPARATOR_LENGTH,
+                trailing_blank=False,
+            )
 
             if self.total_files >= 0:
                 print(i18n.t("stats.total_tracks", count=self.total_files))
@@ -274,7 +272,8 @@ class Statistics:
 
             print("\n" + i18n.t("stats.duration",
                                 duration=format(duration, sc.DURATION_FORMAT)))
-            print(f"{separator_line}")
+            print()
+            console.print_rule(sc.STATS_SEPARATOR_LENGTH)
 
         except Exception as e:
             console.print_warning(i18n.t("stats.print_error", error=e))

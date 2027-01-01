@@ -146,7 +146,7 @@ Playlist paths passed on the command line are applied to the current session onl
 saved to `config.ini`. `use_relative_paths` changes only how paths are *displayed*: operations
 always use normalized absolute paths, and paths outside the program folder stay absolute even
 in relative display mode. The language can be changed in the interactive config editor
-(option `8`) or per run with `--lang ru`.
+(option `3`) or per run with `--lang ru`.
 
 ## Development
 
